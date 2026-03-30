@@ -1,5 +1,5 @@
 from langchain_core.messages import HumanMessage
-from neuro_clients.scenario_agent.scenario_agent import ScenarioAgentClient
+from src.neuro_clients.scenario_agent.scenario_agent import ScenarioAgentClient
 
 
 class ScenarioAgentService:
@@ -14,5 +14,5 @@ class ScenarioAgentService:
             }
         )
         result = await self.agent.send_prompt(human_message)
-        return result
+        return result.content
     

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
-from api.dependencies import get_prompt_agent_dependency, get_scenario_agent_dependency
-from services.promt_agent_service import PromptAgentService
-from services.scenario_agent_service import ScenarioAgentService
+from src.api.dependencies import get_prompt_agent_dependency, get_scenario_agent_dependency
+from src.services.promt_agent_service import PromptAgentService
+from src.services.scenario_agent_service import ScenarioAgentService
 
 router = APIRouter(
     prefix="/generation-sequences",
@@ -26,3 +26,4 @@ async def generate_e2e_sequence(
 ):
     result1 = await prompt_agent.prompt(message_text)
     result2 = await scenario_agent.prompt(result1)
+    return result2

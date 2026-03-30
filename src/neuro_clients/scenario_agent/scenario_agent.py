@@ -20,7 +20,7 @@ class ScenarioAgentClient:
             read_system_message = file.read()
         self.system_message = SystemMessage(read_system_message)
 
-    async def send_promt(self, message: HumanMessage):
+    async def send_prompt(self, message: HumanMessage):
         messages = [self.system_message, message]
         result = await self.model.ainvoke(messages)
         return result
