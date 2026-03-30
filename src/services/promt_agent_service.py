@@ -1,4 +1,4 @@
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage
 
 from src.neuro_clients.promt_agent.prompt_agent import PromptAgentClient
 
@@ -15,4 +15,4 @@ class PromptAgentService:
             }
         )
         result = await self.agent.send_prompt(human_message)
-        return result
+        return result.content
