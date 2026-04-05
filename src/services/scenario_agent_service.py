@@ -14,5 +14,5 @@ class ScenarioAgentService:
             }
         )
         result = await self.agent.send_prompt(human_message)
-        return result.content
+        return result
     

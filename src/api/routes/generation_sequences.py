@@ -25,5 +25,6 @@ async def generate_e2e_sequence(
     scenario_agent: ScenarioAgentService = Depends(get_scenario_agent_dependency)
 ):
     result1 = await prompt_agent.prompt(message_text)
+    #return result1
     result2 = await scenario_agent.prompt(result1)
-    return result2
+    return f"{result1}\t{result2}"
