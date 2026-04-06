@@ -11,6 +11,7 @@ class PromptAgentClient:
         self.model = GigaChat(
             model="GigaChat-2",
             credentials=config.GIGA_TOKEN,
+            temperature=0.7
         )
         self.__build_system_message()
 

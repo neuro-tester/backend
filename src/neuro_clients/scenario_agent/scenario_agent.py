@@ -1,8 +1,10 @@
 import pathlib
-
+from pydoc import doc
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.runnables import RunnablePassthrough
 from langchain_gigachat.chat_models import GigaChat
 from langchain_core.messages import HumanMessage, SystemMessage
-
+from src.neuro_clients.retrieval_model import RetrievalModelClient
 from src.config import config
 
 
@@ -21,6 +23,36 @@ class ScenarioAgentClient:
         self.system_message = SystemMessage(read_system_message)
 
     async def send_prompt(self, message: HumanMessage):
-        messages = [self.system_message, message]
-        result = await self.model.ainvoke(messages)
+        retriever = RetrievalModelClient().model
+
+        docs = retriever.invoke(message.content)
+        if not docs:
+            return "Нет релевантных эндпоинтов в контексте. Пустые доксы"
+        
+        allowed_endpoints = [
+            f"{doc.metadata.get('method', '')} {doc.metadata.get('path', '')}".strip()
+            for doc in docs
+            if doc.metadata.get("method") and doc.metadata.get("path")
+        ]
+
+        if not allowed_endpoints:
+            return "Нет релевантных эндпоинтов в контексте. Пожалуйста, уточните запрос."
+
+        context = "\n\n".join(doc.page_content for doc in docs)
+
+        prompt = ChatPromptTemplate.from_messages([
+            self.system_message, 
+            ("human", """Разрешенные эндпоинты: {allowed_endpoints}
+             Контекст: {context}
+             ТЗ: {question}
+             Используй только эндпоинты из контекста. Если релевантных эндпоинтов нет — верни ошибку.
+            """)      
+        ])   
+        
+        rag_chain = prompt | self.model
+        result = await rag_chain.ainvoke({
+            "allowed_endpoints": "\n".join(allowed_endpoints),
+            "context": context,
+            "question": message.content
+        })
         return result

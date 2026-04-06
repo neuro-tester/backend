@@ -9,3 +9,4 @@ async def get_prompt_agent_dependency() -> PromptAgentService:
 
 async def get_scenario_agent_dependency() -> ScenarioAgentService:
     return ScenarioAgentService(ScenarioAgentClient())
+
