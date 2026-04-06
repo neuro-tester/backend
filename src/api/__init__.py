@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from src.api.routes.generation_sequences import router as sequences_router
+from src.api.routes.generations_router import router as sequences_router
 from src.api.routes.strict_generations_routes import router as strict_router
 
 base_router = APIRouter()

@@ -1,15 +1,11 @@
-from importlib.resources import path
+import json
 import pathlib
 
-from langchain_gigachat import GigaChat
-from src.config import config
 from langchain_chroma import Chroma
-from langchain_gigachat.embeddings.gigachat import GigaChatEmbeddings
 from langchain_core.documents import Document
-from langchain_text_splitters import RecursiveJsonSplitter
+from langchain_gigachat.embeddings.gigachat import GigaChatEmbeddings
 
-import json
-import requests
+from src.config import config
 
 _path = pathlib.Path(__file__).parent.absolute()
 with open(str(_path.as_posix())  + "/specification.json", "r", encoding="utf-8") as file:
@@ -48,6 +44,3 @@ class RetrievalModelClient:
         )
 
 retriever = RetrievalModelClient().model
-
-
-

@@ -1,17 +1,18 @@
 import pathlib
-from pydoc import doc
-from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.runnables import RunnablePassthrough
-from langchain_gigachat.chat_models import GigaChat
+
 from langchain_core.messages import HumanMessage, SystemMessage
-from src.neuro_clients.retrieval_model import RetrievalModelClient
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_gigachat.chat_models import GigaChat
+
 from src.config import config
+from src.neuro_clients.retrieval_model import RetrievalModelClient
 
 
 class ScenarioAgentClient:
     def __init__(self):
         self.model = GigaChat(
             model="GigaChat-2",
+            temperature=0.7,
             credentials=config.GIGA_TOKEN
         )
         self.__build_system_message()
