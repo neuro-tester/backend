@@ -1,6 +1,8 @@
 from fastapi import Security, Depends
 from fastapi.security import HTTPBearer
 
+from src.neuro_clients.json_agent.json_agent import JsonAgentClient
+from src.services.json_agent_service import JsonAgentService
 from src.neuro_clients.scenario_agent.scenario_agent import ScenarioAgentClient
 from src.repositories.auth_repository import AuthRepository
 from src.repositories.users_repository import UsersRepository
@@ -24,6 +26,9 @@ async def get_prompt_agent_dependency() -> PromptAgentService:
 
 async def get_scenario_agent_dependency() -> ScenarioAgentService:
     return ScenarioAgentService(ScenarioAgentClient())
+
+async def get_json_agent_dependency() -> JsonAgentService:
+    return JsonAgentService(JsonAgentClient())
 
 async def get_current_user(token = Security(auth_scheme), auth_service = Depends(get_auth_service)):
     return await auth_service.get_current_user(token.credentials)
