@@ -9,6 +9,7 @@ class Settings(BaseSettings):
 class Config(Settings):
     GIGA_TOKEN: str = Field(default="unset")
     POSTGRES_DSN: str = Field(default="unset")
+    MONGODB_DSN: str = Field(default="unset")
     REDIS_DSN: str = Field(default="unset")
 
     APP_HOST: str = Field(default="0.0.0.0")
