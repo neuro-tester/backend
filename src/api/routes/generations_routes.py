@@ -36,7 +36,7 @@ async def generate_e2e_sequence(
     result1 = await prompt_agent.prompt(prompt.text)
     logger.info(f"RES_1:\n{result1}")
     result2 = await scenario_agent.prompt(result1)
-    logger.info(f"RES_2:\n{result2}")
+    logger.info(f"RES_2:\n{result2.content}")
     result3 = await json_agent.prompt(result2.content)
     logger.info(f"RES_3:\n{result3}")
     return result3

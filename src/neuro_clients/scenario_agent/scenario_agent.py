@@ -12,8 +12,8 @@ class ScenarioAgentClient:
     def __init__(self):
         self.model = GigaChat(
             model="GigaChat-2",
-            temperature=0.7,
-            credentials=config.GIGA_TOKEN
+            credentials=config.GIGA_TOKEN,
+            allow_any_tool_choice_fallback=True
         )
         self.__build_system_message()
 

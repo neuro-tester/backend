@@ -2,14 +2,18 @@ from typing import Any, Dict, List
 from pydantic import BaseModel, Field
 
 
+class QueryParamsDict(BaseModel):
+    parameter_name: str = Field(..., description="Название квери-параметра")
+    parameter_value: str = Field(..., description="Значение параметра")
+
+
 class RequestBlock(BaseModel):
     """Схема для описания блока с данными для вызова эндпоинта на шаге. Блок состоит из пути эндпоинта, словаря с query параметрами, словаря с заголовками, словаря с данными для тела запроса и словаря с данными для payload."""
 
     path: str = Field(..., description="Путь эндпоинта для вызова на этом шаге")
-    query_params: Dict[str, Any] = Field(default_factory=dict, description="Словарь с query параметрами для вызова эндпоинта на этом шаге")
-    headers: Dict[str, str] = Field(default_factory=dict, description="Словарь с заголовками для вызова эндпоинта на этом шаге")
-    body: Dict[str, Any] = Field(default_factory=dict, description="Словарь с данными для тела запроса при вызове эндпоинта на этом шаге")
-    payload: Dict[str, Any] = Field(default_factory=dict, description="Словарь с данными для payload при вызове эндпоинта на этом шаге")
+    query_params: List[QueryParamsDict] = Field(..., description="Словарь с query параметрами для вызова эндпоинта на этом шаге")
+    headers: Dict[str, str] = Field(..., description="Словарь с заголовками для вызова эндпоинта на этом шаге")
+    body: Dict[str, Any] = Field(..., description="Словарь с данными для тела запроса при вызове эндпоинта на этом шаге")
 
 class Step(BaseModel):
     """Схема для описания шага в тестовом сценарии. Шаг состоит из порядкового номера, цели, названия эндпоинта, HTTP метода, пути, описания входных данных, описания ожидаемого результата, блока с данными для вызова эндпоинта на этом шаге и словаря для извлечения данных из ответа эндпоинта в shared_data."""
@@ -19,7 +23,7 @@ class Step(BaseModel):
     endpoint_name: str = Field(..., description="Название эндпоинта, который должен быть вызван на этом шаге")
     method: str = Field(..., description="HTTP метод для вызова эндпоинта")
     path: str = Field(..., description="Путь эндпоинта")
-    input_data_description: str = Field(..., description="Описание данных, которые должны быть переданы в эндпоинт на этом шаге")
+    input_data: str = Field(..., description="Описание данных, которые должны быть переданы в эндпоинт на этом шаге")
     expected_result_description: str = Field(..., description="Описание ожидаемого результата от вызова эндпоинта на этом шаге")
     request: RequestBlock = Field(..., description="Блок с данными для вызова эндпоинта на этом шаге")
     extract_to_shared_data: Dict[str, str] = Field(default_factory=dict, description="Словарь, где ключ - название переменной для shared_data, а значение - путь в ответе эндпоинта, откуда брать данные для этой переменной")
@@ -30,9 +34,9 @@ class Scenario(BaseModel):
     scenario_name: str = Field(..., description="Название сценария")
     goal: str = Field(..., description="Цель сценария")
     description: str = Field(..., description="Описание сценария")
-    depends_on: List[str] = Field(default_factory=list, description="Список названий сценариев, от которых зависит данный сценарий")
-    preconditions: List[str] = Field(default_factory=list, description="Список предусловий для выполнения сценария")
-    shared_data: Dict[str, Any] = Field(default_factory=dict, description="Словарь для хранения данных, которые могут быть использованы другими сценариями")
+    depends_on: List[str] = Field(..., description="Список названий сценариев, от которых зависит данный сценарий")
+    preconditions: List[str] = Field(..., description="Список предусловий для выполнения сценария")
+    shared_data: Dict[str, Any] = Field(..., description="Словарь для хранения данных, которые могут быть использованы другими сценариями")
     steps: List[Step]
 
 class TextReviewSchema(BaseModel):
