@@ -38,4 +38,4 @@ class Scenario(BaseModel):
 class TextReviewSchema(BaseModel):
     """Схема для структурированного ответа от агента, который на вход получает текстовое описание тестового сценария, а на выходе должен возвращать список сценариев в формате JSON. Каждый сценарий - это словарь с ключами 'name' и 'steps'. 'steps' - это список шагов, каждый шаг - словарь с ключами 'action' и 'expected_result'."""
 
-    scenarios: List[Scenario]= Field("Список сценариев, каждый сценарий - словарь с ключами 'name' и 'steps'. 'steps' - список шагов, каждый шаг - словарь с ключами 'action' и 'expected_result'")
+    scenarios: List[Scenario] = Field(..., description="Список сценариев, каждый сценарий - словарь с ключами 'name' и 'steps'. 'steps' - список шагов, каждый шаг - словарь с ключами 'action' и 'expected_result'")
