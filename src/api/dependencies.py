@@ -21,13 +21,13 @@ async def get_auth_service() -> AuthService:
 async def get_users_service() -> UsersService:
     return UsersService(AuthRepository(), UsersRepository())
 
-async def get_prompt_agent_dependency() -> PromptAgentService:
+async def get_prompt_agent() -> PromptAgentService:
     return PromptAgentService(PromptAgentClient())
 
-async def get_scenario_agent_dependency() -> ScenarioAgentService:
+async def get_scenario_agent() -> ScenarioAgentService:
     return ScenarioAgentService(ScenarioAgentClient())
 
-async def get_json_agent_dependency() -> JsonAgentService:
+async def get_json_agent() -> JsonAgentService:
     return JsonAgentService(JsonAgentClient())
 
 async def get_current_user(token = Security(auth_scheme), auth_service = Depends(get_auth_service)):

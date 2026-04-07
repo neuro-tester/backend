@@ -3,8 +3,8 @@ from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException, status
 from src.repositories.auth_repository import AuthRepository
 from src.repositories.users_repository import UsersRepository
-from src.schemas.auth_schemas import TokensResponseSchema, TokensSchema
-from src.schemas.users_schemas import InsertUserSchema, CreateUserSchema
+from src.schemas.api_schemas.auth_schemas import TokensResponseSchema, TokensSchema
+from src.schemas.api_schemas.users_schemas import InsertUserSchema, CreateUserSchema
 
 
 class AuthService:

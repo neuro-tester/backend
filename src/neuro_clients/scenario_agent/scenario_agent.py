@@ -4,8 +4,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_gigachat.chat_models import GigaChat
 
-from src.config import config
 from src.neuro_clients.retrieval_model import RetrievalModelClient
+from src.config import config
 
 
 class ScenarioAgentClient:
@@ -48,7 +48,7 @@ class ScenarioAgentClient:
              ТЗ: {question}
              Используй только эндпоинты из контекста. Если релевантных эндпоинтов нет — верни ошибку.
             """)      
-        ])   
+        ])
         
         rag_chain = prompt | self.model
         result = await rag_chain.ainvoke({

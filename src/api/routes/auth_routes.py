@@ -1,14 +1,13 @@
 from fastapi import APIRouter, Depends, status
 
-from src.schemas.auth_schemas import RefreshTokenSchema, LoginUserSchema
-from src.schemas.users_schemas import CreateUserSchema
-from src.services.auth_service import AuthService
-
 from src.api.dependencies import get_auth_service, get_current_user
+from src.schemas.api_schemas.auth_schemas import RefreshTokenSchema, LoginUserSchema
+from src.schemas.api_schemas.users_schemas import CreateUserSchema
+from src.services.auth_service import AuthService
 
 router = APIRouter(
     prefix="/auth",
-    tags=["auth"]
+    tags=["Аутентификация"]
 )
 
 

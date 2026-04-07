@@ -1,7 +1,7 @@
 from sqlalchemy import insert, select, update, delete
 from src.database.pg_connection import async_session_maker
 from src.database.orm_models.models import Users
-from src.schemas.users_schemas import InsertUserSchema, FullUserSchema
+from src.schemas.api_schemas.users_schemas import InsertUserSchema, FullUserSchema
 
 
 class UsersRepository:
