@@ -8,6 +8,7 @@ class Settings(BaseSettings):
 
 class Config(Settings):
     GIGA_TOKEN: str = Field(default="unset")
+    EMB_TOKEN: str = Field(default="unset")
     POSTGRES_DSN: str = Field(default="unset")
     MONGODB_DSN: str = Field(default="unset")
     REDIS_DSN: str = Field(default="unset")

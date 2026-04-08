@@ -12,9 +12,9 @@ class S3Repository:
     async def create_filename(file_name: str, file_ext: str) -> str:
         return f"{file_name}_{str(uuid.uuid4()).split('-')[0]}.{file_ext}"
 
-    async def upload_file(self, file: UploadFile, file_name: str, file_ext: str) -> dict:
+    async def upload_file(self, file: UploadFile, file_name: str) -> dict:
         # Определение ключа файла
-        file_key = await self.create_filename(file_name, file_ext)
+        file_key = file_name
 
         async for s3_client in get_s3_client():
             # Перематываем поток файла, чтобы начать с начала
@@ -24,11 +24,10 @@ class S3Repository:
             await s3_client.upload_fileobj(file.file, self.BUCKET_NAME, file_key)
 
             # Генерация временной ссылки для доступа
-            file_url = await self.generate_presigned_url(s3_client, file_key)
+            # file_url = await self.generate_presigned_url(s3_client, file_key)
 
             # Возвращаем метаданные
             return {
-                "pressigned_url": file_url,
                 "strict_url": f"https://s3.twcstorage.ru/{self.BUCKET_NAME}/{file_key}",
                 "filename": file.filename,
                 "content_type": file.content_type,

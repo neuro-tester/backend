@@ -25,26 +25,29 @@ async def get_concrete_user(
     raise HTTPException(status_code=404, detail="User not found")
 
 
-@router.post("/{user_id}/files")
-async def get_user_files(
-        file: UploadFile = File(...),
+@router.get("/{user_id}/files")
+async def upload_file(
+        user_id: int,
         users_service: UsersService = Depends(get_users_service)
 ):
-    ...
+    return await users_service.get_files(user_id)
 
 
 @router.post("/{user_id}/files")
 async def upload_file(
-        file: UploadFile = File(...),
+        user_id: int,
+        file: UploadFile,
         users_service: UsersService = Depends(get_users_service)
 ):
-    ...
+    return await users_service.upload_file(user_id, file, file.filename)
 
 
 @router.delete("/{user_id}/files/{file_key}")
-async def delete_file(
+async def upload_file(
+        file_key: str,
+        users_service: UsersService = Depends(get_users_service)
 ):
-    ...
+    return await users_service.delete_file(file_key)
 
 
 @router.patch("/{user_id}")

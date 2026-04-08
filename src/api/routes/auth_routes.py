@@ -11,7 +11,7 @@ router = APIRouter(
 )
 
 
-@router.post("/register-user", status_code=status.HTTP_201_CREATED)
+@router.post("/register-user")
 async def register_user(
         user: CreateUserSchema,
         auth_service: AuthService = Depends(get_auth_service),
@@ -25,7 +25,7 @@ async def login_user(
         user: LoginUserSchema,
         auth_service: AuthService = Depends(get_auth_service)
 ):
-    return await auth_service.login(user.username, user.password)
+    return await auth_service.login(user.email, user.password)
 
 
 @router.post("/refresh-token")
