@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException, status
+from pydantic import EmailStr
+
 from src.repositories.auth_repository import AuthRepository
 from src.repositories.users_repository import UsersRepository
 from src.schemas.api_schemas.auth_schemas import TokensResponseSchema, TokensSchema
@@ -27,8 +29,8 @@ class AuthService:
             return await self.users_repository.create(user_insert)
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Пользователь с таким email уже существует")
 
-    async def login(self, email: str, password: str):
-        if user := await self.users_repository.get_by_email(email):
+    async def login(self, email: EmailStr, password: str):
+        if user := await self.users_repository.get_by_email(str(email)):
             if await self.auth_repository.verify_password(password, user.hashed_password):
                 data: dict = {"sub": str(user.id)}
 

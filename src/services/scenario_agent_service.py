@@ -10,7 +10,7 @@ class ScenarioAgentService:
         human_message = HumanMessage(
             content=message_text,
             additional_kwargs={
-                'attachments': ['47be70de-2135-4d15-ab31-fded0bd5a4a6']
+                'attachments': ['9be086bd-0582-4054-9d8e-c75b34438e77']
             }
         )
         result = await self.agent.send_prompt(human_message)

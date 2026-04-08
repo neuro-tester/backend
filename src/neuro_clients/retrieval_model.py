@@ -31,7 +31,7 @@ for path, methods in paths.items():
 vectorstore = Chroma.from_documents(
     documents,
     embedding=GigaChatEmbeddings(
-        credentials=config.GIGA_TOKEN
+        credentials=config.EMB_TOKEN
     ),
 )
 

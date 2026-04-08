@@ -20,6 +20,7 @@ class Files(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     filename = Column(String, nullable=False)
+    file_url = Column(String, nullable=False)
     created_at = Column(BigInteger, default=int(time.time()), nullable=False)
 
 

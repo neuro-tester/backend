@@ -1,7 +1,11 @@
 from fastapi import Security, Depends
 from fastapi.security import HTTPBearer
 
+from src.http_client.base_client import HTTPClient
+from src.http_client.test_executor import TestExecutor
 from src.neuro_clients.json_agent.json_agent import JsonAgentClient
+from src.repositories.files_repository import FilesRepository
+from src.repositories.s3_repository import S3Repository
 from src.services.json_agent_service import JsonAgentService
 from src.neuro_clients.scenario_agent.scenario_agent import ScenarioAgentClient
 from src.repositories.auth_repository import AuthRepository
@@ -19,7 +23,7 @@ async def get_auth_service() -> AuthService:
     return AuthService(AuthRepository(), UsersRepository())
 
 async def get_users_service() -> UsersService:
-    return UsersService(AuthRepository(), UsersRepository())
+    return UsersService(AuthRepository(), UsersRepository(), FilesRepository(), S3Repository())
 
 async def get_prompt_agent() -> PromptAgentService:
     return PromptAgentService(PromptAgentClient())
@@ -29,6 +33,9 @@ async def get_scenario_agent() -> ScenarioAgentService:
 
 async def get_json_agent() -> JsonAgentService:
     return JsonAgentService(JsonAgentClient())
+
+async def get_test_executor() -> TestExecutor:
+    return TestExecutor()
 
 async def get_current_user(token = Security(auth_scheme), auth_service = Depends(get_auth_service)):
     return await auth_service.get_current_user(token.credentials)
