@@ -7,12 +7,19 @@ from src.database.pg_connection import async_session_maker
 class FilesRepository:
 
     @staticmethod
-    async def save_file(user_id: int, file_key: str, file_url: str):
+    async def save_file(user_id: int, file_key: str, file_url: str, giga_file_id: str):
         async with async_session_maker() as session:
             result = await session.execute(
                 insert(Files)
-                .values(user_id=user_id, file_key=file_key, file_url=file_url)
+                .values(
+                    user_id=user_id,
+                    filename=file_key,
+                    file_url=file_url,
+                    giga_file_id=giga_file_id
+                )
+                .returning(Files)
             )
+            await session.commit()
             return result.scalar_one_or_none()
 
     @staticmethod
@@ -30,5 +37,7 @@ class FilesRepository:
             result = await session.execute(
                 delete(Files)
                 .where(Files.filename == file_key)
+                .returning(Files)
             )
+            await session.commit()
             return result.scalar_one_or_none()

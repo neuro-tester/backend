@@ -42,14 +42,12 @@ class UsersService:
             allow_any_tool_choice_fallback=True
         )
         uploaded_file = model.upload_file(("spec.json", file.file))
-        logger.warning(f"file: {uploaded_file.id_}")
-        logger.info(file_info)
-        await self.files_repository.save_file(user_id, file_name, file_info.get("strict_url"))
-        return file_info
+        giga_file_id = uploaded_file.id_
+        return await self.files_repository.save_file(user_id, file_name, file_info.get("strict_url"), giga_file_id)
 
     async def delete_file(self, file_key: str):
-        await self.files_repository.delete_file(file_key)
-        return await self.s3_repository.delete_file_from_s3(file_key)
+        await self.s3_repository.delete_file_from_s3(file_key)
+        return await self.files_repository.delete_file(file_key)
 
     async def update(self, user_id: int, user: UpdateUserSchema):
         user_insert = InsertUserSchema(

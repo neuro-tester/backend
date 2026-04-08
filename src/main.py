@@ -6,7 +6,7 @@ from fastapi import FastAPI
 
 from src.api import base_router
 from src.config import config
-from src.database.pg_connection import create_tables
+from src.database.pg_connection import create_tables, delete_tables
 
 logging.basicConfig(
     level=logging.INFO,
