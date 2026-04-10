@@ -3,11 +3,10 @@ import logging
 from fastapi import APIRouter, Depends
 
 from src.api.dependencies import get_json_agent, get_prompt_agent, get_scenario_agent
-from src.schemas.ai_schemas.json_agent_structed import TextReviewSchema
+from src.schemas.api_schemas.neuro_schemas import PromptSchema, JSONAgentResponse
 from src.services.scenario_agent_service import ScenarioAgentService
 from src.services.promt_agent_service import PromptAgentService
 from src.services.json_agent_service import JsonAgentService
-from src.schemas.api_schemas.neuro_schemas import PromptSchema
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +25,7 @@ async def generate_integrations_sequence():
     return {"Hello": "world"}
 
 
-@router.post("/end-to-end", response_model=TextReviewSchema)
+@router.post("/end-to-end", response_model=JSONAgentResponse)
 async def generate_e2e_sequence(
         prompt: PromptSchema,
         prompt_agent: PromptAgentService = Depends(get_prompt_agent),

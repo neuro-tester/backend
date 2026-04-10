@@ -99,5 +99,5 @@ class Scenario(BaseModel):
     shared_data: Dict[str, Any] = Field(default_factory=dict)
     steps: List[Step]
 
-class TextReviewSchema(BaseModel):
+class JSONAgentStructured(BaseModel):
     scenarios: List[Scenario]

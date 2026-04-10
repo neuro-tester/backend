@@ -10,7 +10,7 @@ from langchain_core.output_parsers import JsonOutputParser
 from langchain_gigachat.chat_models import GigaChat
 
 from src.config import config
-from src.schemas.ai_schemas.json_agent_structed import TextReviewSchema
+from src.schemas.neuro_schemas.json_agent_structed import JSONAgentStructured
 
 
 logger = logging.getLogger(__name__)
@@ -24,7 +24,7 @@ class JsonAgentClient:
         )
         self.__build_system_message()
 
-        self.parser = JsonOutputParser(pydantic_object=TextReviewSchema)
+        self.parser = JsonOutputParser(pydantic_object=JSONAgentStructured)
 
     def __build_system_message(self):
         _path = pathlib.Path(__file__).parent.absolute()
@@ -50,9 +50,9 @@ class JsonAgentClient:
         try:
             parsed = self.parser.parse(response.content)
             if isinstance(parsed, list):
-                return TextReviewSchema(scenarios=parsed)
+                return JSONAgentStructured(scenarios=parsed)
             elif isinstance(parsed, dict):
-                return TextReviewSchema.model_validate(parsed)
+                return JSONAgentStructured.model_validate(parsed)
             else:
                 raise ValueError(f"Unexpected parsed type: {type(parsed)}")
         except Exception as e:
@@ -60,8 +60,8 @@ class JsonAgentClient:
             try:
                 data = json.loads(response.content)
                 if isinstance(data, list):
-                    return TextReviewSchema(scenarios=data)
+                    return JSONAgentStructured(scenarios=data)
                 else:
-                    return TextReviewSchema.model_validate(data)
+                    return JSONAgentStructured.model_validate(data)
             except:
-                return TextReviewSchema(scenarios=[])
+                return JSONAgentStructured(scenarios=[])
