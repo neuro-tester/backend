@@ -1,8 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
-from src.schemas.api_schemas.users_schemas import UpdateUserSchema
-from src.services.users_service import UsersService
+from fastapi import APIRouter, Depends, HTTPException
 
 from src.api.dependencies import get_users_service
+from src.schemas.api_schemas.users_schemas import UpdateUserSchema
+from src.services.users_service import UsersService
 
 router = APIRouter(
     prefix="/users",
@@ -23,31 +23,6 @@ async def get_concrete_user(
     if result := await users_service.get(user_id):
         return result
     raise HTTPException(status_code=404, detail="User not found")
-
-
-@router.get("/{user_id}/files")
-async def upload_file(
-        user_id: int,
-        users_service: UsersService = Depends(get_users_service)
-):
-    return await users_service.get_files(user_id)
-
-
-@router.post("/{user_id}/files")
-async def upload_file(
-        user_id: int,
-        file: UploadFile,
-        users_service: UsersService = Depends(get_users_service)
-):
-    return await users_service.upload_file(user_id, file, file.filename)
-
-
-@router.delete("/{user_id}/files/{file_key}")
-async def upload_file(
-        file_key: str,
-        users_service: UsersService = Depends(get_users_service)
-):
-    return await users_service.delete_file(file_key)
 
 
 @router.patch("/{user_id}")

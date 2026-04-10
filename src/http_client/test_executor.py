@@ -1,7 +1,7 @@
 import logging
 
 from src.http_client.base_client import HTTPClient
-from src.schemas.ai_schemas.json_agent_structed import TextReviewSchema, Scenario, Step
+from src.schemas.neuro_schemas.json_agent_structed import JSONAgentStructured, Scenario, Step
 
 logger = logging.getLogger(__name__)
 
@@ -10,7 +10,7 @@ class TestExecutor:
     def __init__(self):
         self.http_client = None
 
-    async def run_e2e(self, base_url: str, e2e_scenario: TextReviewSchema):
+    async def run_e2e(self, base_url: str, e2e_scenario: JSONAgentStructured):
         self.http_client = HTTPClient(base_url)
 
         logger.info("Запущен сценарий")

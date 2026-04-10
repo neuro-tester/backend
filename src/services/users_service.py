@@ -6,7 +6,7 @@ from src.repositories.auth_repository import AuthRepository
 from src.repositories.files_repository import FilesRepository
 from src.repositories.s3_repository import S3Repository
 from src.repositories.users_repository import UsersRepository
-from src.schemas.api_schemas.users_schemas import UpdateUserSchema, InsertUserSchema
+from src.schemas.api_schemas.users_schemas import UpdateUserSchema, InsertUserSchema, UserFilesSchema
 from src.config import config
 
 logger = logging.getLogger(__name__)
@@ -32,7 +32,8 @@ class UsersService:
         return await self.users_repository.get(user_id)
 
     async def get_files(self, user_id: int):
-        return await self.files_repository.get_files_by_user(user_id)
+        files_list = await self.files_repository.get_files_by_user(user_id)
+        return {"user_id": user_id, "files": files_list}
 
     async def upload_file(self, user_id: int, file, file_name):
         file_info = await self.s3_repository.upload_file(file, file_name)
