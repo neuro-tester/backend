@@ -69,8 +69,8 @@ class QueryParamsDict(BaseModel):
 
 class RequestBlock(BaseModel):
     path: str = Field(default="")
-    query_params: List[QueryParamsDict] = Field(default_factory=list)
-    headers: Dict[str, str] = Field(default_factory=dict)
+    query_params: Dict[str, Any] = Field(default_factory=dict)
+    headers: Dict[str, Any] = Field(default_factory=dict)
     body: Dict[str, Any] = Field(default_factory=dict)
 
 class Step(BaseModel):

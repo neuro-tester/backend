@@ -48,5 +48,7 @@ async def generate_e2e_sequence(
     logger.info(f"RES_2:\n{result2.content}")
     result3 = await json_agent.prompt(result2.content, giga_ids)
     logger.info(f"RES_3:\n{result3}")
-    await tests_service.create_test(1, result3.model_dump())
-    return {"success": True, "data": {"test_id": "1", "test": result3}}
+    test_name = prompt.text[:24] + "..." if len(prompt.text) > 25 else prompt.text
+    created = await tests_service.create_test(current_user.id, test_name, result3.model_dump())
+    logger.info(f"CREATED:\n{created}")
+    return {"success": True, "data": {"test_id": created.get("_id"), "test_name": test_name, "test": result3}}

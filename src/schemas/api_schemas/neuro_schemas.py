@@ -9,6 +9,7 @@ class PromptSchema(BaseModel):
 
 class JSONAgentData(BaseModel):
     test_id: str
+    test_name: str
     test: JSONAgentStructured
 
 

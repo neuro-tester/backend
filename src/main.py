@@ -3,6 +3,7 @@ import logging
 import uvicorn
 
 from fastapi import FastAPI
+from starlette.middleware.cors import CORSMiddleware
 
 from src.api import base_router
 from src.config import config
@@ -15,7 +16,16 @@ logging.basicConfig(
 )
 
 app = FastAPI()
+
 app.include_router(base_router)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 if __name__ == "__main__":

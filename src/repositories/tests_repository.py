@@ -1,3 +1,4 @@
+import uuid
 from typing import Any
 
 from bson import ObjectId
@@ -12,6 +13,7 @@ class TestsRepository:
 
         for doc in documents:
             doc["_id"] = str(doc["_id"])
+            doc["test_id"] = str(doc["_id"])
         return documents
 
     @staticmethod
@@ -25,9 +27,10 @@ class TestsRepository:
         return document
 
     @staticmethod
-    async def create(user_id: int, test: dict[str, Any]) -> dict[str, Any]:
+    async def create(user_id: int, test_name: str, test: dict[str, Any]) -> dict[str, Any]:
         document = {
             "user_id": user_id,
+            "test_name": test_name,
             "test": test,
         }
         result = await collection.insert_one(document)
