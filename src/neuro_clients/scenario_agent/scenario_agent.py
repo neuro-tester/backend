@@ -23,10 +23,12 @@ class ScenarioAgentClient:
             read_system_message = file.read()
         self.system_message = SystemMessage(read_system_message)
 
-    async def send_prompt(self, message: HumanMessage):
-        retriever = RetrievalModelClient().model
+    async def send_prompt(self, message: HumanMessage, files: list):
+        retriever_client = RetrievalModelClient()
+        await retriever_client.build_model(files)
+        retriever_model = await retriever_client.get_model()
 
-        docs = retriever.invoke(message.content)
+        docs = retriever_model.invoke(message.content)
         if not docs:
             return "Нет релевантных эндпоинтов в контексте. Пустые доксы"
         

@@ -35,6 +35,17 @@ class UsersService:
         files_list = await self.files_repository.get_files_by_user(user_id)
         return {"user_id": user_id, "files": files_list}
 
+    async def get_files_raws(self, user_id: int):
+        raws_list = []
+        files_list = await self.files_repository.get_files_by_user(user_id)
+        for file in files_list:
+            file_key = file.filename
+            logger.info(f"FOUND FILE_KEY: {file_key}")
+            raws_list.append(await self.s3_repository.get_file(file_key))
+        logger.info(f"FOUND RAWS: {raws_list}")
+        return raws_list
+
+
     async def upload_file(self, user_id: int, file, file_name):
         file_info = await self.s3_repository.upload_file(file, file_name)
         model = GigaChat(

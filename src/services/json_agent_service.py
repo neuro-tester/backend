@@ -6,12 +6,10 @@ class JsonAgentService:
     def __init__(self, agent_client: JsonAgentClient):
         self.agent = agent_client
 
-    async def prompt(self, message_text: str):
+    async def prompt(self, message_text: str, giga_ids: list[str]):
         human_message = HumanMessage(
             content=message_text,
-            additional_kwargs={
-                'attachments': ['9be086bd-0582-4054-9d8e-c75b34438e77']
-            }
+            additional_kwargs={'attachments': giga_ids}
         )
         result = await self.agent.send_prompt(human_message)
         return result

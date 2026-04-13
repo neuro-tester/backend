@@ -52,7 +52,6 @@ class HTTPClient:
                 request_args["files"] = files
 
             response = await self.client.request(**request_args)
-            response.raise_for_status()
             return response
         except httpx.RequestError as exc:
             print(f"Ошибка при запросе {exc.request.url!r}: {exc}")

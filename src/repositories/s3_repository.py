@@ -56,10 +56,8 @@ class S3Repository:
 
     async def get_file(self, file_key: str):
         async for s3_client in get_s3_client():
-            print(file_key)
             response = await s3_client.get_object(Bucket=self.BUCKET_NAME, Key=file_key)
-            file_bytes = BytesIO(await response['Body'].read())
-            file_bytes.seek(0)
+            file_bytes = await response['Body'].read()
             return file_bytes
 
     async def generate_url(self, file_key: str, expiration: int = 3600):

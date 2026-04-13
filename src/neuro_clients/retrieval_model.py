@@ -1,5 +1,4 @@
 import json
-import pathlib
 
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
@@ -7,40 +6,40 @@ from langchain_gigachat.embeddings.gigachat import GigaChatEmbeddings
 
 from src.config import config
 
-_path = pathlib.Path(__file__).parent.absolute()
-with open(str(_path.as_posix())  + "/specification.json", "r", encoding="utf-8") as file:
-    content = file.read()
-
-json_data = json.loads(content)
-paths = json_data.get("paths", {})
-
-documents = []
-
-for path, methods in paths.items():
-    for method, details in methods.items():
-        doc = Document(
-            page_content=json.dumps({
-                "path": path,
-                "method": method.upper(),
-                "parameters": details.get("parameters", []),
-                "description": details.get("description", "")},
-                ), 
-            metadata={"path": path, "method": method. upper()})
-        documents.append(doc)
-
-vectorstore = Chroma.from_documents(
-    documents,
-    embedding=GigaChatEmbeddings(
-        credentials=config.EMB_TOKEN
-    ),
-)
 
 class RetrievalModelClient:
     def __init__(self):
-        self.model = vectorstore.as_retriever(
-            search_kwargs={
-                "k": 5
-            }
+        self.vectorstore = None
+
+    async def build_model(self, files: list):
+        documents = []
+
+        for file_content in files:
+            json_data = json.loads(file_content)
+            paths = json_data.get("paths", {})
+
+            for path, methods in paths.items():
+                for method, details in methods.items():
+                    doc = Document(
+                        page_content=json.dumps({
+                            "path": path,
+                            "method": method.upper(),
+                            "parameters": details.get("parameters", []),
+                            "description": details.get("description", "")},
+                        ),
+                        metadata={"path": path, "method": method.upper()}
+                    )
+                    documents.append(doc)
+
+        self.vectorstore = Chroma.from_documents(
+            documents,
+            embedding=GigaChatEmbeddings(
+                model="EmbeddingsGigaR",
+                credentials=config.EMB_TOKEN
+            )
         )
 
-retriever = RetrievalModelClient().model
+    async def get_model(self):
+        if not self.vectorstore:
+            raise NotImplementedError("Не вызван build_model()")
+        return self.vectorstore.as_retriever(search_kwargs={"k": 5})

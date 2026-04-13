@@ -2,11 +2,14 @@ import logging
 
 from fastapi import APIRouter, Depends
 
-from src.api.dependencies import get_json_agent, get_prompt_agent, get_scenario_agent
+from src.api.dependencies import get_json_agent, get_prompt_agent, get_scenario_agent, get_tests_service, \
+    get_users_service, get_current_user
 from src.schemas.api_schemas.neuro_schemas import PromptSchema, JSONAgentResponse
 from src.services.scenario_agent_service import ScenarioAgentService
 from src.services.promt_agent_service import PromptAgentService
 from src.services.json_agent_service import JsonAgentService
+from src.services.tests_service import TestsService
+from src.services.users_service import UsersService
 
 logger = logging.getLogger(__name__)
 
@@ -28,14 +31,22 @@ async def generate_integrations_sequence():
 @router.post("/end-to-end", response_model=JSONAgentResponse)
 async def generate_e2e_sequence(
         prompt: PromptSchema,
+        users_service: UsersService = Depends(get_users_service),
         prompt_agent: PromptAgentService = Depends(get_prompt_agent),
         scenario_agent: ScenarioAgentService = Depends(get_scenario_agent),
-        json_agent: JsonAgentService = Depends(get_json_agent)
+        json_agent: JsonAgentService = Depends(get_json_agent),
+        tests_service: TestsService = Depends(get_tests_service),
+        current_user = Depends(get_current_user)
 ):
-    result1 = await prompt_agent.prompt(prompt.text)
+    user_files = await users_service.get_files(current_user.id)
+    giga_ids = [a.giga_file_id for a in user_files.get("files")]
+    logger.info(f"giga_ids: {giga_ids}")
+    user_files_raws = await users_service.get_files_raws(current_user.id)
+    result1 = await prompt_agent.prompt(prompt.text, giga_ids)
     logger.info(f"RES_1:\n{result1}")
-    result2 = await scenario_agent.prompt(result1)
+    result2 = await scenario_agent.prompt(result1, user_files_raws, giga_ids)
     logger.info(f"RES_2:\n{result2.content}")
-    result3 = await json_agent.prompt(result2.content)
+    result3 = await json_agent.prompt(result2.content, giga_ids)
     logger.info(f"RES_3:\n{result3}")
-    return result3
+    await tests_service.create_test(1, result3.model_dump())
+    return {"success": True, "data": {"test_id": "1", "test": result3}}

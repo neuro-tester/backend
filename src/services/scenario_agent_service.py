@@ -6,13 +6,11 @@ class ScenarioAgentService:
     def __init__(self, agent_client: ScenarioAgentClient):
         self.agent = agent_client
 
-    async def prompt(self, message_text: str):
+    async def prompt(self, message_text: str, files: list, giga_ids: list[str]):
         human_message = HumanMessage(
             content=message_text,
-            additional_kwargs={
-                'attachments': ['9be086bd-0582-4054-9d8e-c75b34438e77']
-            }
+            additional_kwargs={'attachments': giga_ids}
         )
-        result = await self.agent.send_prompt(human_message)
+        result = await self.agent.send_prompt(human_message, files)
         return result
     

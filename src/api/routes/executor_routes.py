@@ -1,0 +1,29 @@
+import logging
+
+from fastapi import APIRouter, Depends
+
+from src.api.dependencies import get_tests_service, get_test_executor
+from src.http_client.test_executor import TestExecutor
+from src.schemas.neuro_schemas.json_agent_structed import JSONAgentStructured
+from src.services.tests_service import TestsService
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(
+    prefix="/executor",
+    tags=["Исполнитель тестов"]
+)
+
+
+@router.post("/start-sending/{test_id}")
+async def start_sending_requests(
+        test_id: str,
+        base_url: str,
+        test_service: TestsService = Depends(get_tests_service),
+        test_executor: TestExecutor = Depends(get_test_executor)
+):
+    test = await test_service.get_by_id(test_id)
+    logger.info(f"FOUND_TEST\n{test}")
+    test_task = JSONAgentStructured(**test.get("test"))
+    result = await test_executor.run_e2e(base_url, test_task)
+    return result

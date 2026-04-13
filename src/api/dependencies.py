@@ -1,19 +1,20 @@
 from fastapi import Security, Depends
 from fastapi.security import HTTPBearer
 
-from src.http_client.base_client import HTTPClient
 from src.http_client.test_executor import TestExecutor
 from src.neuro_clients.json_agent.json_agent import JsonAgentClient
-from src.repositories.files_repository import FilesRepository
-from src.repositories.s3_repository import S3Repository
-from src.services.json_agent_service import JsonAgentService
+from src.neuro_clients.promt_agent.prompt_agent import PromptAgentClient
 from src.neuro_clients.scenario_agent.scenario_agent import ScenarioAgentClient
 from src.repositories.auth_repository import AuthRepository
+from src.repositories.files_repository import FilesRepository
+from src.repositories.s3_repository import S3Repository
+from src.repositories.tests_repository import TestsRepository
 from src.repositories.users_repository import UsersRepository
 from src.services.auth_service import AuthService
-from src.services.scenario_agent_service import ScenarioAgentService
-from src.neuro_clients.promt_agent.prompt_agent import PromptAgentClient
+from src.services.json_agent_service import JsonAgentService
 from src.services.promt_agent_service import PromptAgentService
+from src.services.scenario_agent_service import ScenarioAgentService
+from src.services.tests_service import TestsService
 from src.services.users_service import UsersService
 
 auth_scheme = HTTPBearer()
@@ -24,6 +25,9 @@ async def get_auth_service() -> AuthService:
 
 async def get_users_service() -> UsersService:
     return UsersService(AuthRepository(), UsersRepository(), FilesRepository(), S3Repository())
+
+async def get_tests_service() -> TestsService:
+    return TestsService(TestsRepository())
 
 async def get_prompt_agent() -> PromptAgentService:
     return PromptAgentService(PromptAgentClient())
