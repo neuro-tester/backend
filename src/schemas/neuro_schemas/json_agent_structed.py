@@ -81,6 +81,7 @@ class Step(BaseModel):
     path: str
     input_data_description: str
     expected_result_description: str
+    response: Any
     request: RequestBlock = Field(default_factory=RequestBlock)
     extract_to_shared_data: Dict[str, str] = Field(default_factory=dict)
 

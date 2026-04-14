@@ -45,5 +45,6 @@ class TestsRepository:
         if not ObjectId.is_valid(test_id):
             return False
 
-        result = await collection.delete_one({"_id": ObjectId(test_id)})
-        return result
+        deleted_document = await collection.find_one({"_id": ObjectId(test_id)})
+        await collection.delete_one({"_id": ObjectId(test_id)})
+        return deleted_document

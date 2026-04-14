@@ -9,8 +9,8 @@ from src.config import config
 class PromptAgentClient:
     def __init__(self):
         self.model = GigaChat(
-            model="GigaChat-2",
-            credentials=config.GIGA_TOKEN,
+            model="GigaChat-2-MAX",
+            credentials=config.EMB_TOKEN,
             temperature=0.7
         )
         self.__build_system_message()

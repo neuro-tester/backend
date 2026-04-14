@@ -18,9 +18,8 @@ logger = logging.getLogger(__name__)
 class JsonAgentClient:
     def __init__(self):
         self.model = GigaChat(
-            model="GigaChat-2",
-            credentials=config.GIGA_TOKEN
-            
+            model="GigaChat-2-MAX",
+            credentials=config.EMB_TOKEN,
         )
         self.__build_system_message()
 

@@ -31,7 +31,7 @@ class HTTPClient:
                 proxy_headers.pop("content-type", None)
 
             json_data = None
-            if json_payload is not None:
+            if json_payload:
                 if hasattr(json_payload, "model_dump"):
                     json_data = json_payload.model_dump()
                 elif isinstance(json_payload, dict):
@@ -52,7 +52,7 @@ class HTTPClient:
                 request_args["files"] = files
 
             response = await self.client.request(**request_args)
-            return response
+            return response.json()
         except httpx.RequestError as exc:
             print(f"Ошибка при запросе {exc.request.url!r}: {exc}")
             raise exc

@@ -49,8 +49,8 @@ class UsersService:
     async def upload_file(self, user_id: int, file, file_name):
         file_info = await self.s3_repository.upload_file(file, file_name)
         model = GigaChat(
-            model="GigaChat-2",
-            credentials=config.GIGA_TOKEN,
+            model="GigaChat-2-MAX",
+            credentials=config.EMB_TOKEN,
             allow_any_tool_choice_fallback=True
         )
         uploaded_file = model.upload_file(("spec.json", file.file))

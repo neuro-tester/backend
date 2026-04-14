@@ -11,8 +11,8 @@ from src.config import config
 class ScenarioAgentClient:
     def __init__(self):
         self.model = GigaChat(
-            model="GigaChat-2",
-            credentials=config.GIGA_TOKEN,
+            model="GigaChat-2-MAX",
+            credentials=config.EMB_TOKEN,
             allow_any_tool_choice_fallback=True
         )
         self.__build_system_message()
