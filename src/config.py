@@ -11,7 +11,6 @@ class Config(Settings):
     EMB_TOKEN: str = Field(default="unset")
     POSTGRES_DSN: str = Field(default="unset")
     MONGODB_DSN: str = Field(default="unset")
-    REDIS_DSN: str = Field(default="unset")
 
     S3_ENDPOINT: str = Field(default="unset")
     S3_REGION: str = Field(default="unset")

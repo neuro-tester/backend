@@ -19,7 +19,6 @@ app = (
     .get_app()
 )
 
-
 if __name__ == "__main__":
     # asyncio.run(create_tables())
     uvicorn.run(app, host=config.APP_HOST, port=config.APP_PORT)

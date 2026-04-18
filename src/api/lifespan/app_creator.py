@@ -6,11 +6,8 @@ from src.api import base_router
 
 
 class AppCreator:
-    def __init__(self, with_lifespan=False):
-        if with_lifespan:
-            self.app = FastAPI(lifespan=lifespan)
-        else:
-            self.app = FastAPI()
+    def __init__(self):
+        self.app = FastAPI(lifespan=lifespan)
 
     def register_lifespan(self):
         return self.app
