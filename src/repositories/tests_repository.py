@@ -22,7 +22,7 @@ class TestsRepository:
         document = await collection.find_one({"_id": ObjectId(test_id)})
 
         if document is not None:
-            document["_id"] = str(document["_id"])
+            document["test_id"] = str(document["_id"])
         return document
 
     @staticmethod
@@ -37,6 +37,7 @@ class TestsRepository:
 
         if created_document is not None:
             created_document["_id"] = str(created_document["_id"])
+            created_document["test_id"] = str(created_document["_id"])
         return created_document
 
     @staticmethod

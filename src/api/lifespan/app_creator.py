@@ -1,6 +1,7 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
+from src.api.exceptions.app_exceptions import app_exception_handler
 from src.api.lifespan.lifespan import lifespan
 from src.api import base_router
 
@@ -20,6 +21,11 @@ class AppCreator:
             allow_methods=["*"],
             allow_headers=["*"],
         )
+        return self
+
+    def register_error_handlers(self):
+        self.app.add_exception_handler(HTTPException, app_exception_handler)
+        self.app.add_exception_handler(Exception, app_exception_handler)
         return self
 
     def register_routers(self):

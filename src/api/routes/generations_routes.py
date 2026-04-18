@@ -1,10 +1,12 @@
 import logging
 
-from fastapi import APIRouter, Depends
+from fastapi import Depends
+
+from src.api.middlewares.routing_middleware import Router
 
 from src.api.dependencies import get_json_agent, get_prompt_agent, get_scenario_agent, get_tests_service, \
     get_users_service, get_current_user
-from src.schemas.api_schemas.neuro_schemas import PromptSchema, JSONAgentResponse
+from src.schemas.api_schemas.neuro_schemas import PromptSchema, JSONAgentData
 from src.services.scenario_agent_service import ScenarioAgentService
 from src.services.promt_agent_service import PromptAgentService
 from src.services.json_agent_service import JsonAgentService
@@ -13,7 +15,7 @@ from src.services.users_service import UsersService
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(
+router = Router(
     prefix="/generation-sequences",
     tags=["Последовательности генераций"],
 )
@@ -28,7 +30,7 @@ async def generate_integrations_sequence():
     return {"Hello": "world"}
 
 
-@router.post("/end-to-end", response_model=JSONAgentResponse)
+@router.post("/end-to-end", response_model=JSONAgentData)
 async def generate_e2e_sequence(
         prompt: PromptSchema,
         users_service: UsersService = Depends(get_users_service),
