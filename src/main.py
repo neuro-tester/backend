@@ -10,7 +10,7 @@ from src.config import config
 from src.database.pg_connection import create_tables, delete_tables
 
 logging.basicConfig(
-    level=logging.INFO,
+    level=logging.DEBUG,
     format='[%(asctime)s] [%(levelname)s] [%(name)s]: %(message)s',
     datefmt='%Y-%m-%d %H:%M:%S'
 )
