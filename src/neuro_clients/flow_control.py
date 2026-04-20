@@ -1,12 +1,11 @@
 import re
 
 from langchain_core.messages import HumanMessage
-from tracemalloc import start
 
-from schemas.neuro_schemas.promt_agent_structed import PromptAgentFirstVar
+from src.schemas.neuro_schemas.promt_agent_structed import PromptAgentFirstVar
 
 
-class Flow_Control:
+class FlowControl:
     def __init__(self, prompt_agent):
         self.prompt_agent = prompt_agent
         self.current_flow = None
