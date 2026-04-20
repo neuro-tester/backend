@@ -12,4 +12,4 @@ class PromptAgentService:
             additional_kwargs={'attachments': giga_ids}
         )
         result = await self.agent.send_prompt(human_message)
-        return result.content
+        return result

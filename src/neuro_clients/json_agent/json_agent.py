@@ -20,6 +20,8 @@ class JsonAgentClient:
         self.model = GigaChat(
             model="GigaChat-2-MAX",
             credentials=config.EMB_TOKEN,
+            timeout=120.0,  
+            max_retries=2 
         )
         self.__build_system_message()
 

@@ -2,9 +2,10 @@ import logging
 
 from fastapi import Depends
 
+from src.services.flow_control_service import FlowControlService
 from src.api.middlewares.routing_middleware import Router
 
-from src.api.dependencies import get_json_agent, get_prompt_agent, get_scenario_agent, get_tests_service, \
+from src.api.dependencies import get_flow_control, get_json_agent, get_prompt_agent, get_scenario_agent, get_tests_service, \
     get_users_service, get_current_user
 from src.schemas.api_schemas.neuro_schemas import PromptSchema, JSONAgentData
 from src.services.scenario_agent_service import ScenarioAgentService
@@ -35,6 +36,7 @@ async def generate_e2e_sequence(
         prompt: PromptSchema,
         users_service: UsersService = Depends(get_users_service),
         prompt_agent: PromptAgentService = Depends(get_prompt_agent),
+        flow_control: FlowControlService = Depends(get_flow_control),
         scenario_agent: ScenarioAgentService = Depends(get_scenario_agent),
         json_agent: JsonAgentService = Depends(get_json_agent),
         tests_service: TestsService = Depends(get_tests_service),
@@ -46,11 +48,19 @@ async def generate_e2e_sequence(
     user_files_raws = await users_service.get_files_raws(current_user.id)
     result1 = await prompt_agent.prompt(prompt.text, giga_ids)
     logger.info(f"RES_1:\n{result1}")
-    result2 = await scenario_agent.prompt(result1, user_files_raws, giga_ids)
+    result_flows = await flow_control.generate_flows(result1)
+    flow_text = "\n\n---\n\n".join(result_flows)
+    logger.info(f"RES_FLOWS:\n{flow_text}")
+    result2 = await scenario_agent.prompt(flow_text, user_files_raws, giga_ids)
     logger.info(f"RES_2:\n{result2.content}")
     result3 = await json_agent.prompt(result2.content, giga_ids)
     logger.info(f"RES_3:\n{result3}")
     test_name = prompt.text[:24] + "..." if len(prompt.text) > 25 else prompt.text
     created = await tests_service.create_test(current_user.id, test_name, result3.model_dump())
     logger.info(f"CREATED:\n{created}")
-    return {"success": True, "data": {"test_id": created.get("_id"), "test_name": test_name, "test": result3}}
+    # return {"success": True, "data": {"test_id": created.get("_id"), "test_name": test_name, "test": result3}}
+    return JSONAgentData(
+        test_id=created["_id"],
+        test_name=test_name,
+        test=result3
+    )

@@ -3,6 +3,7 @@ import pathlib
 from langchain_gigachat.chat_models import GigaChat
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from schemas.neuro_schemas.promt_agent_structed import PromptAgentFirstVar
 from src.config import config
 
 
@@ -11,9 +12,15 @@ class PromptAgentClient:
         self.model = GigaChat(
             model="GigaChat-2-MAX",
             credentials=config.EMB_TOKEN,
-            temperature=0.7
+            temperature=0.7,
+            timeout=120.0,      
+            max_retries=2 
         )
         self.__build_system_message()
+        self.variations = {
+            "flow_selection": "это режим работы, когда ты получаешь запрос от пользователя и придумываешь подходящие сценарии.",
+            "flow_expansion": "это режим работы, когда ты получаешь запрос с одним сценарием и расширяешь его, добавляя ему полноту и описывая все возможные шаги"
+        }
 
     def __build_system_message(self):
         _path = pathlib.Path(__file__).parent.absolute()
@@ -23,5 +30,6 @@ class PromptAgentClient:
 
     async def send_prompt(self, message: HumanMessage):
         messages = [self.system_message, message]
-        result = await self.model.ainvoke(messages)
+        structed_model = self.model.with_structured_output(PromptAgentFirstVar)
+        result = await structed_model.ainvoke(messages)
         return result
