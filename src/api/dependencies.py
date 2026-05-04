@@ -38,6 +38,7 @@ async def get_prompt_agent() -> PromptAgentService:
 
 async def get_flow_control() -> FlowControlService:
     return FlowControlService(FlowControl(PromptAgentClient()))
+    return FlowControlService(FlowControl(PromptAgentClient()))
 
 async def get_scenario_agent() -> ScenarioAgentService:
     return ScenarioAgentService(ScenarioAgentClient())
