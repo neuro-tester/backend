@@ -24,6 +24,7 @@ jobs:
 
       - name: Install SSH key
         run: |
+          touch ~/.ssh/deploy_key
           install -m 600 /dev/null ~/.ssh/deploy_key
           printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
           ssh-keyscan -p "${{ secrets.VPS_PORT || '22' }}" "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
