@@ -29,8 +29,6 @@ async def start_sending_requests(
     logger.info(f"FOUND_TEST\n{test}")
     test_task = JSONAgentStructured(**test.get("test"))
     result = await test_executor.run_e2e(base_url, test_task)
-    deleted = await tests_service.delete_by_id(test_id)
-    logger.info(f"DELETED\n{deleted}")
-    created = await tests_service.create_test(current_user.id, deleted.get("test_name"), result.model_dump())
-    logger.info(f"RETURNED\n{result}")
-    return {"test_id": created.get("_id"), "test_name": deleted.get("test_name"), "test": result}
+    updated = await tests_service.update_by_id(test_id, test.get("test"))
+    logger.info(f"UPDATED\n{updated}")
+    return {"test_id": updated.get("_id"), "test_name": updated.get("test_name"), "test": result.model_dump()}

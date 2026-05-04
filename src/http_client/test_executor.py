@@ -76,7 +76,8 @@ def substitute_placeholders(value: Any, shared_data: dict[str, Any]) -> Any:
                 return str(shared_data[key])
             return match.group(0)
 
-        return PARAM_PATTERN.sub(replacer, value)
+        result = PARAM_PATTERN.sub(replacer, value)
+        return result.replace("{", "").replace("}", "")
 
     if isinstance(value, Mapping):
         return {
@@ -234,7 +235,7 @@ class TestExecutor:
 
         except Exception as e:
             logger.warning(f"ERROR IN REQUEST:\n{e}")
-            pass
+            return step
 
     def extract_response_data(self, step: Step, answer: Any) -> None:
         if not step.extract_to_shared_data:
