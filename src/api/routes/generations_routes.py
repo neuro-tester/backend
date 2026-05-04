@@ -2,10 +2,11 @@ import logging
 
 from fastapi import Depends
 
+from src.services.correctness_checker_agent_service import CorrectCheckerAgentService
 from src.services.flow_control_service import FlowControlService
 from src.api.middlewares.routing_middleware import Router
 
-from src.api.dependencies import get_flow_control, get_json_agent, get_prompt_agent, get_scenario_agent, get_tests_service, \
+from src.api.dependencies import get_correctness_checker_agent, get_flow_control, get_json_agent, get_prompt_agent, get_scenario_agent, get_tests_service, \
     get_users_service, get_current_user
 from src.schemas.api_schemas.neuro_schemas import PromptSchema, JSONAgentData
 from src.services.scenario_agent_service import ScenarioAgentService
@@ -39,6 +40,7 @@ async def generate_e2e_sequence(
         flow_control: FlowControlService = Depends(get_flow_control),
         scenario_agent: ScenarioAgentService = Depends(get_scenario_agent),
         json_agent: JsonAgentService = Depends(get_json_agent),
+        checker_agent: CorrectCheckerAgentService = Depends(get_correctness_checker_agent),
         tests_service: TestsService = Depends(get_tests_service),
         current_user = Depends(get_current_user)
 ):
@@ -55,6 +57,8 @@ async def generate_e2e_sequence(
     logger.info(f"RES_2:\n{result2.content}")
     result3 = await json_agent.prompt(result2.content, giga_ids)
     logger.info(f"RES_3:\n{result3}")
+    result4 = await checker_agent.prompt(result1, result3)
+    logger.info(f"RES_4:\n{result4}")
     test_name = prompt.text[:24] + "..." if len(prompt.text) > 25 else prompt.text
     created = await tests_service.create_test(current_user.id, test_name, result3.model_dump())
     logger.info(f"CREATED:\n{created}")

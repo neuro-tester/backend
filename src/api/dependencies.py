@@ -1,8 +1,10 @@
 from fastapi import Security, Depends
 from fastapi.security import HTTPBearer
 
-from neuro_clients.flow_control import Flow_Control
-from services.flow_control_service import FlowControlService
+from src.neuro_clients.correctness_checker_agent.correctness_checker_agent import CorrectCheckerAgent
+from src.services.correctness_checker_agent_service import CorrectCheckerAgentService
+from src.neuro_clients.flow_control import FlowControl
+from src.services.flow_control_service import FlowControlService
 from src.http_client.test_executor import TestExecutor
 from src.neuro_clients.json_agent.json_agent import JsonAgentClient
 from src.neuro_clients.promt_agent.prompt_agent import PromptAgentClient
@@ -35,13 +37,16 @@ async def get_prompt_agent() -> PromptAgentService:
     return PromptAgentService(PromptAgentClient())
 
 async def get_flow_control() -> FlowControlService:
-    return FlowControlService(Flow_Control(PromptAgentClient()))
+    return FlowControlService(FlowControl(PromptAgentClient()))
 
 async def get_scenario_agent() -> ScenarioAgentService:
     return ScenarioAgentService(ScenarioAgentClient())
 
 async def get_json_agent() -> JsonAgentService:
     return JsonAgentService(JsonAgentClient())
+
+async def get_correctness_checker_agent() -> CorrectCheckerAgentService:
+    return CorrectCheckerAgentService(CorrectCheckerAgent())
 
 async def get_test_executor() -> TestExecutor:
     return TestExecutor()
