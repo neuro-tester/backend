@@ -1,5 +1,5 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -9,6 +9,7 @@ class Settings(BaseSettings):
 class Config(Settings):
     GIGA_TOKEN: str = Field(default="unset")
     EMB_TOKEN: str = Field(default="unset")
+    GIGA_VERIFY_SSL: bool = Field(default=False)
     POSTGRES_DSN: str = Field(default="unset")
     MONGODB_DSN: str = Field(default="unset")
 

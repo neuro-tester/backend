@@ -1,0 +1,24 @@
+from dataclasses import dataclass
+from typing import Any
+
+
+@dataclass(frozen=True, slots=True)
+class ExecuteTestCommand:
+    user_id: int
+    test_id: str
+    base_url: str
+
+
+@dataclass(frozen=True, slots=True)
+class SavedTest:
+    test_id: str
+    test_name: str
+    test: dict[str, Any]
+    user_id: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CreateTestData:
+    user_id: int
+    test_name: str
+    test: dict[str, Any]

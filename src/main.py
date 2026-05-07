@@ -1,10 +1,9 @@
-import asyncio
 import logging
+
 import uvicorn
 
-from src.database.pg_connection import create_tables, delete_tables
-from src.api.lifespan.app_creator import AppCreator
 from src.config import config
+from src.presentation.api.lifespan.app_creator import AppCreator
 
 logging.basicConfig(
     level=logging.INFO,
