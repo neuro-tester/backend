@@ -14,5 +14,8 @@ class TestsService:
     async def get_by_id(self, test_id: str):
         return await self.repository.get(test_id)
 
+    async def update_by_id(self, test_id: str, test: dict):
+        return await self.repository.update(test_id, test)
+
     async def delete_by_id(self, test_id: str):
         return await self.repository.delete(test_id)

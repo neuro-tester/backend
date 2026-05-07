@@ -41,6 +41,24 @@ class TestsRepository:
         return created_document
 
     @staticmethod
+    async def update(test_id: str, test: dict[str, Any]) -> dict[str, Any] | None:
+        if not ObjectId.is_valid(test_id):
+            return None
+
+        await collection.update_one(
+            {"_id": ObjectId(test_id)},
+            {"$set": {"test": test}},
+        )
+
+        updated_document = await collection.find_one({"_id": ObjectId(test_id)})
+
+        if updated_document is not None:
+            updated_document["_id"] = str(updated_document["_id"])
+            updated_document["test_id"] = str(updated_document["_id"])
+
+        return updated_document
+
+    @staticmethod
     async def delete(test_id: str) -> bool:
         if not ObjectId.is_valid(test_id):
             return False
