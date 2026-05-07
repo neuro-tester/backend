@@ -103,6 +103,7 @@
 - expected_result_description
 - response
 - request
+- status_code
 - extract_to_shared_data
 
 3. Структура каждого реквеста (request)
@@ -133,6 +134,7 @@
         "input_data_description": "...",
         "expected_result_description": "...",
         "response": [],
+        "status_code": "...",
         "request":{
             "path": "...",
             "query_params": "...",

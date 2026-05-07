@@ -83,6 +83,7 @@ class Step(BaseModel):
     expected_result_description: str
     response: Any
     request: RequestBlock = Field(default_factory=RequestBlock)
+    status_code: str
     extract_to_shared_data: Dict[str, str] = Field(default_factory=dict)
 
     @field_validator('extract_to_shared_data', mode='before')
