@@ -22,6 +22,7 @@ class HTTPClient:
             headers: dict | Headers = None,
             cookies: dict = None
     ):
+        """Выполняет HTTP-запрос к целевому API."""
         try:
             proxy_headers = {str(k).lower(): v for k, v in dict(headers).items()}
             proxy_headers.pop("content-length", None)
@@ -61,30 +62,35 @@ class HTTPClient:
 
     async def get(self, endpoint: str, *, params=None, json_payload: dict | BaseModel = None, files=None,
                   headers: dict | Headers = None, cookies: dict = None):
+        """Выполняет GET-запрос к целевому API."""
         response = await self.request("GET", endpoint, params=params, json_payload=json_payload, files=files,
                                       headers=headers, cookies=cookies)
         return response.json()
 
     async def post(self, endpoint: str, *, params=None, json_payload: dict | BaseModel = None, files=None,
                    headers: dict | Headers = None, cookies: dict = None):
+        """Выполняет POST-запрос к целевому API."""
         response = await self.request("POST", endpoint, params=params, json_payload=json_payload, files=files,
                                       headers=headers, cookies=cookies)
         return response.json()
 
     async def put(self, endpoint: str, *, params=None, json_payload: dict | BaseModel = None, files=None,
                   headers: dict | Headers = None, cookies: dict = None):
+        """Выполняет PUT-запрос к целевому API."""
         response = await self.request("PUT", endpoint, params=params, json_payload=json_payload, files=files,
                                       headers=headers, cookies=cookies)
         return response.json()
 
     async def patch(self, endpoint: str, *, params=None, json_payload: dict | BaseModel = None, files=None,
                     headers: dict | Headers = None, cookies: dict = None):
+        """Выполняет PATCH-запрос к целевому API."""
         response = await self.request("PATCH", endpoint, params=params, json_payload=json_payload, files=files,
                                       headers=headers, cookies=cookies)
         return response.json()
 
     async def delete(self, endpoint: str, *, params=None, json_payload: dict | BaseModel = None, files=None,
                      headers: dict | Headers = None, cookies: dict = None):
+        """Удаляет ресурс и возвращает удаленные данные."""
         response = await self.request("DELETE", endpoint, params=params, json_payload=json_payload, files=files,
                                       headers=headers, cookies=cookies)
         return response.json()

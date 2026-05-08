@@ -63,6 +63,7 @@ def log_response(response: httpx.Response, request_body: str = None) -> None:
 
 
 def substitute_placeholders(value: Any, shared_data: dict[str, Any]) -> Any:
+    """Рекурсивно подставляет значения shared-data в переданную структуру."""
     if isinstance(value, str):
         full_match = PARAM_PATTERN.fullmatch(value.strip())
         if full_match:
@@ -72,6 +73,7 @@ def substitute_placeholders(value: Any, shared_data: dict[str, Any]) -> Any:
             return value
 
         def replacer(match: re.Match[str]) -> str:
+            """Подставляет значение shared-data в найденный placeholder."""
             key = match.group(1)
             if key in shared_data:
                 return str(shared_data[key])
@@ -155,6 +157,7 @@ class TestExecutor(ITestExecutor):
         self.scenario_results: dict[str, dict[str, Any]] = {}
 
     async def run_e2e(self, base_url: str, e2e_scenario: JSONAgentStructured):
+        """Выполняет полный e2e-сценарий и возвращает результат выполнения."""
         self.http_client = HTTPClient(base_url)
         self.scenario_results.clear()
 
@@ -181,6 +184,7 @@ class TestExecutor(ITestExecutor):
         return result.model_dump()
 
     async def run_scenario(self, scenario: Scenario):
+        """Выполняет один сценарий теста с учетом зависимостей shared-data."""
         logger.info(f"Запуск цепочки тестов: {scenario.model_dump(exclude={'steps'})}")
         result_steps = []
 
@@ -216,6 +220,7 @@ class TestExecutor(ITestExecutor):
         return scenario
 
     async def run_step(self, step: Step):
+        """Выполняет один шаг сценария и сохраняет полученный ответ."""
         logger.info(f"Запуск шага: {step}")
         try:
             method = substitute_placeholders(step.method, self.current_shared_data)
@@ -244,6 +249,7 @@ class TestExecutor(ITestExecutor):
             return step
 
     def extract_response_data(self, step: Step, answer: Any) -> None:
+        """Извлекает значения из ответа шага в shared-data сценария."""
         if not step.extract_to_shared_data:
             return
 

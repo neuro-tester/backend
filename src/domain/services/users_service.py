@@ -28,20 +28,49 @@ class UsersService:
         self.s3_repository = s3_repository
 
     async def get_all(self):
-        """Возвращает всех пользователей."""
+        """
+        Возвращает всех пользователей.
+
+        Returns:
+            Список публичных DTO пользователей.
+        """
         return await self.users_repository.get_all()
 
     async def get(self, user_id: int):
-        """Возвращает пользователя по идентификатору."""
+        """
+        Возвращает пользователя по идентификатору.
+
+        Args:
+            user_id: Идентификатор пользователя.
+
+        Returns:
+            Публичные данные пользователя или None, если он не найден.
+        """
         return await self.users_repository.get(user_id)
 
     async def get_files(self, user_id: int):
-        """Возвращает метаданные файлов пользователя."""
+        """
+        Возвращает метаданные файлов пользователя.
+
+        Args:
+            user_id: Идентификатор пользователя.
+
+        Returns:
+            DTO со списком файлов пользователя.
+        """
         files_list = await self.files_repository.get_files_by_user(user_id)
         return UserFiles(user_id=user_id, files=files_list)
 
     async def get_files_raws(self, user_id: int):
-        """Возвращает содержимое файлов пользователя из хранилища."""
+        """
+        Возвращает бинарное содержимое файлов пользователя из S3.
+
+        Args:
+            user_id: Идентификатор пользователя.
+
+        Returns:
+            Список байтовых представлений файлов пользователя.
+        """
         raws_list = []
         files_list = await self.files_repository.get_files_by_user(user_id)
         for file in files_list:
@@ -52,7 +81,15 @@ class UsersService:
         return raws_list
 
     async def upload_file(self, command: UploadFileCommand):
-        """Загружает файл пользователя в хранилище и регистрирует его для LLM-контекста."""
+        """
+        Загружает файл пользователя в S3 и регистрирует его для LLM-контекста.
+
+        Args:
+            command: Команда с пользователем, именем файла, содержимым и MIME-типом.
+
+        Returns:
+            Метаданные сохраненного файла.
+        """
         file_info = await self.s3_repository.upload_file(
             command.content,
             command.filename,
@@ -70,12 +107,28 @@ class UsersService:
         return await self.files_repository.save_file(command.user_id, command.filename, file_info.get("strict_url"), giga_file_id)
 
     async def delete_file(self, file_key: str):
-        """Удаляет файл из хранилища и очищает его метаданные."""
+        """
+        Удаляет файл из S3 и очищает его метаданные.
+
+        Args:
+            file_key: Ключ файла в объектном хранилище.
+
+        Returns:
+            Метаданные удаленного файла или None, если запись не найдена.
+        """
         await self.s3_repository.delete_file_from_s3(file_key)
         return await self.files_repository.delete_file(file_key)
 
     async def update(self, command: UpdateUserCommand):
-        """Обновляет данные пользователя."""
+        """
+        Обновляет данные пользователя и хэширует новый пароль при его наличии.
+
+        Args:
+            command: Команда с идентификатором пользователя и обновляемыми полями.
+
+        Returns:
+            Актуальные публичные данные пользователя или None, если он не найден.
+        """
         user_update = UserUpdateData(
             email=command.email or None,
             username=command.username or None,
@@ -91,5 +144,13 @@ class UsersService:
         return await self.users_repository.update(command.user_id, user_update)
 
     async def delete(self, user_id: int):
-        """Удаляет пользователя по идентификатору."""
+        """
+        Удаляет пользователя по идентификатору.
+
+        Args:
+            user_id: Идентификатор пользователя.
+
+        Returns:
+            Публичные данные удаленного пользователя или None, если он не найден.
+        """
         return await self.users_repository.delete(user_id)

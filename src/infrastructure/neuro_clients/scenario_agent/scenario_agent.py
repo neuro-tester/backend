@@ -21,12 +21,14 @@ class ScenarioAgentClient:
         self.__build_system_message()
 
     def __build_system_message(self):
+        """Формирует системное сообщение для LLM-клиента."""
         _path = pathlib.Path(__file__).parent.absolute()
         with open(str(_path.as_posix()) + "/system_message.txt", "r") as file:
             read_system_message = file.read()
         self.system_message = SystemMessage(read_system_message)
 
     async def send_prompt(self, message: HumanMessage, files: list):
+        """Отправляет prompt в LLM-клиент и возвращает структурированный ответ."""
         content = message.content
         goal_match = re.search(r'(?:###?\s*Цель|Цель:)\s*(.+?)(?:\n|$)', content, re.DOTALL)
         search_query = goal_match.group(1).strip() if goal_match else content[:300]

@@ -26,6 +26,7 @@ class JsonAgentClient:
         self.parser = JsonOutputParser(pydantic_object=JSONAgentStructured)
 
     def __build_system_message(self):
+        """Формирует системное сообщение для LLM-клиента."""
         _path = pathlib.Path(__file__).parent.absolute()
         with open(str(_path.as_posix()) + "/system_message.txt", "r") as file:
             read_system_message = file.read()
@@ -34,6 +35,7 @@ class JsonAgentClient:
 
     async def send_prompt(self, message: HumanMessage):
 
+        """Отправляет prompt в LLM-клиент и возвращает структурированный ответ."""
         prompt = ChatPromptTemplate.from_messages([
             self.system_message,
             ("human", "{question}\n\n{format_instructions}")

@@ -1,8 +1,9 @@
 from typing import Any
 
-from src.application.common.exceptions import NotFoundError
+from src.application.common.exceptions import NotFoundError, PermissionDeniedError
 from src.application.dto.tests import CreateTestData, SavedTest
 from src.application.interfaces.repositories import ITestsRepository
+from src.domain.entities.tests import TestScenario
 
 
 class CreateTestUseCase:
@@ -10,6 +11,15 @@ class CreateTestUseCase:
         self.tests = tests
 
     async def execute(self, test_data: CreateTestData) -> SavedTest:
+        """
+        Создает сохраненный тест пользователя.
+
+        Args:
+            test_data: Данные пользователя, названия и тела теста.
+
+        Returns:
+            Созданный сохраненный тест.
+        """
         return await self.tests.create(test_data)
 
 
@@ -18,6 +28,15 @@ class GetUserTestsUseCase:
         self.tests = tests
 
     async def execute(self, user_id: int) -> list[SavedTest]:
+        """
+        Возвращает все сохраненные тесты пользователя.
+
+        Args:
+            user_id: Идентификатор пользователя.
+
+        Returns:
+            Список сохраненных тестов пользователя.
+        """
         return await self.tests.get_by_user_id(user_id)
 
 
@@ -26,6 +45,15 @@ class GetTestUseCase:
         self.tests = tests
 
     async def execute(self, test_id: str) -> SavedTest | None:
+        """
+        Возвращает сохраненный тест по идентификатору.
+
+        Args:
+            test_id: Строковый идентификатор теста.
+
+        Returns:
+            Найденный сохраненный тест.
+        """
         test = await self.tests.get(test_id)
         if not test:
             raise NotFoundError("Test not found")
@@ -36,11 +64,56 @@ class UpdateTestUseCase:
     def __init__(self, tests: ITestsRepository):
         self.tests = tests
 
-    async def execute(self, test_id: str, test: dict[str, Any]) -> SavedTest:
+    async def execute(self, user_id: int, test_id: str, test: dict[str, Any]) -> SavedTest:
+        """
+        Обновляет структуру сохраненного теста.
+
+        Args:
+            user_id: Идентификатор владельца теста.
+            test_id: Строковый идентификатор теста.
+            test: Новое тело e2e-теста.
+
+        Returns:
+            Обновленный сохраненный тест.
+        """
+        saved_test = await self.tests.get(test_id)
+        if not saved_test:
+            raise NotFoundError("Test not found")
+
+        test_entity = TestScenario(
+            test_id=saved_test.test_id,
+            user_id=saved_test.user_id,
+            test_name=saved_test.test_name,
+            test=saved_test.test,
+        )
+        if not test_entity.belongs_to(user_id):
+            raise PermissionDeniedError("Нет доступа к тестовому сценарию")
+
         updated_test = await self.tests.update(test_id, test)
         if not updated_test:
             raise NotFoundError("Test not found")
         return updated_test
+
+
+class RenameTestUseCase:
+    def __init__(self, tests: ITestsRepository):
+        self.tests = tests
+
+    async def execute(self, test_id: str, test_name: str) -> SavedTest:
+        """
+        Переименовывает сохраненный тест.
+
+        Args:
+            test_id: Строковый идентификатор теста.
+            test_name: Новое название теста.
+
+        Returns:
+            Сохраненный тест с обновленным названием.
+        """
+        renamed_test = await self.tests.rename(test_id, test_name)
+        if not renamed_test:
+            raise NotFoundError("Test not found")
+        return renamed_test
 
 
 class DeleteTestUseCase:
@@ -48,6 +121,15 @@ class DeleteTestUseCase:
         self.tests = tests
 
     async def execute(self, test_id: str) -> SavedTest | None:
+        """
+        Удаляет сохраненный тест по идентификатору.
+
+        Args:
+            test_id: Строковый идентификатор теста.
+
+        Returns:
+            Удаленный сохраненный тест.
+        """
         deleted_test = await self.tests.delete(test_id)
         if not deleted_test:
             raise NotFoundError("Test not found")

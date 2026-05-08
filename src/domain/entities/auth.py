@@ -11,4 +11,5 @@ class TokenPayload:
 
     @property
     def is_refresh(self) -> bool:
+        """Возвращает признак refresh-токена."""
         return self.jti is not None

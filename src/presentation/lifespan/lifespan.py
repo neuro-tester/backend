@@ -8,6 +8,7 @@ from redis import asyncio as aioredis
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    """Управляет жизненным циклом приложения FastAPI."""
     redis = aioredis.from_url("redis://redis:6379")
     FastAPICache.init(RedisBackend(redis), prefix="fastapi-cache")
     yield

@@ -14,6 +14,7 @@ class GigaChatFileStorage(IGigaChatFileStorage):
         )
 
     async def upload_for_context(self, filename: str, content: BinaryIO) -> str:
+        """Загружает файл в LLM-хранилище и возвращает его идентификатор."""
         content.seek(0)
         uploaded_file = self.model.upload_file((filename, content))
         return uploaded_file.id_

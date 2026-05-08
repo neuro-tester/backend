@@ -12,6 +12,7 @@ class FlowControl:
         self.flow_history = []
 
     async def expanded_flows(self, user_request: PromptAgentFirstVar):
+        """Расширяет пользовательский запрос в набор тестовых потоков."""
         expanded_flows = []
 
         for idx, scenario in enumerate(user_request.scenarios, start=1):

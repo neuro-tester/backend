@@ -18,4 +18,5 @@ class ErrorResponse(BaseModel):
 
 
 def BaseResponse(of_type: Type) -> Type[Union[SuccessResponse, ErrorResponse]]:
+    """Создает стандартную успешную оболочку ответа API."""
     return Union[SuccessResponse[of_type], ErrorResponse]

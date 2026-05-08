@@ -11,6 +11,15 @@ class ExecuteE2ETestUseCase:
         self.executor = executor
 
     async def execute(self, command: ExecuteTestCommand) -> SavedTest:
+        """
+        Запускает сохраненный e2e-тест и сохраняет результат выполнения.
+
+        Args:
+            command: Команда с идентификатором пользователя, теста и базовым URL целевого API.
+
+        Returns:
+            Обновленный сохраненный тест с результатами выполнения сценариев.
+        """
         saved_test = await self.tests.get(command.test_id)
         if not saved_test:
             raise NotFoundError("Test not found")

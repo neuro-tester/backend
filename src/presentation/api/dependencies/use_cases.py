@@ -1,28 +1,25 @@
-from datetime import datetime, timedelta, timezone
-
-from fastapi import Security, Depends
-from fastapi.security import HTTPBearer
-
 from src.application.use_cases.auth import LoginUserUseCase, RefreshTokenUseCase, RegisterUserUseCase
 from src.application.use_cases.execute_test import ExecuteE2ETestUseCase
 from src.application.use_cases.generate_test import GenerateE2ETestUseCase
 from src.application.use_cases.manage_files import DeleteUserFileUseCase, GetUserFilesUseCase, UploadUserFileUseCase
-from src.application.use_cases.manage_tests import DeleteTestUseCase, GetTestUseCase, GetUserTestsUseCase
+from src.application.use_cases.manage_tests import (
+    DeleteTestUseCase,
+    GetTestUseCase,
+    GetUserTestsUseCase,
+    RenameTestUseCase,
+    UpdateTestUseCase,
+)
 from src.application.use_cases.manage_users import (
     DeleteUserUseCase,
     GetUserUseCase,
     GetUsersUseCase,
     UpdateUserUseCase,
 )
-from src.application.common.exceptions import PermissionDeniedError
 from src.domain.agents.correct_checker import CorrectCheckerAgentService
 from src.domain.agents.flow_control import FlowControlService
 from src.domain.agents.json_agent import JsonAgentService
 from src.domain.agents.promt_agent import PromptAgentService
 from src.domain.agents.scenario_agent import ScenarioAgentService
-from src.domain.services.auth_service import AuthService
-from src.domain.services.tests_service import TestsService
-from src.domain.services.users_service import UsersService
 from src.infrastructure.http_client.test_executor import TestExecutor
 from src.infrastructure.neuro_clients.correct_checker.correct_checker import CorrectCheckerAgent
 from src.infrastructure.neuro_clients.flow_control import FlowControl
@@ -36,66 +33,6 @@ from src.infrastructure.repositories.s3_repository import S3Repository
 from src.infrastructure.repositories.tests_repository import TestsRepository
 from src.infrastructure.repositories.user_files_repository import UserFilesRepository
 from src.infrastructure.repositories.users_repository import UsersRepository
-
-auth_scheme = HTTPBearer()
-
-
-async def get_auth_service() -> AuthService:
-    return AuthService(AuthRepository(), UsersRepository())
-
-
-async def get_users_service() -> UsersService:
-    return UsersService(AuthRepository(), UsersRepository(), FilesRepository(), S3Repository())
-
-
-async def get_tests_service() -> TestsService:
-    return TestsService(TestsRepository())
-
-
-async def get_prompt_agent() -> PromptAgentService:
-    return PromptAgentService(PromptAgentClient())
-
-
-async def get_flow_control() -> FlowControlService:
-    return FlowControlService(FlowControl(PromptAgentClient()))
-
-
-async def get_scenario_agent() -> ScenarioAgentService:
-    return ScenarioAgentService(ScenarioAgentClient())
-
-
-async def get_json_agent() -> JsonAgentService:
-    return JsonAgentService(JsonAgentClient())
-
-
-async def get_correctness_checker_agent() -> CorrectCheckerAgentService:
-    return CorrectCheckerAgentService(CorrectCheckerAgent())
-
-
-async def get_test_executor() -> TestExecutor:
-    return TestExecutor()
-
-
-async def get_current_user(token=Security(auth_scheme)):
-    payload = await AuthRepository().decode_token(token.credentials)
-
-    if payload.get("jti"):
-        raise PermissionDeniedError("Использован refresh-токен")
-
-    expire = payload.get("exp")
-    expire_time = datetime.fromtimestamp(int(expire), timezone.utc) if expire else None
-    current_time = datetime.now(timezone.utc) + timedelta(hours=3)
-    if not expire_time or expire_time < current_time:
-        raise PermissionDeniedError("Токен истек")
-
-    user_id = payload.get("sub")
-    if not user_id:
-        raise PermissionDeniedError("Не найден ID пользователя")
-
-    user = await UsersRepository().get_by_id(int(user_id))
-    if not user:
-        raise PermissionDeniedError("Пользователь не найден")
-    return user
 
 
 async def get_register_user_use_case() -> RegisterUserUseCase:
@@ -126,10 +63,6 @@ async def get_delete_user_use_case() -> DeleteUserUseCase:
     return DeleteUserUseCase(UsersRepository())
 
 
-async def get_user_files_repository() -> UserFilesRepository:
-    return UserFilesRepository(FilesRepository(), S3Repository())
-
-
 async def get_user_files_use_case() -> GetUserFilesUseCase:
     return GetUserFilesUseCase(UserFilesRepository(FilesRepository(), S3Repository()))
 
@@ -152,6 +85,14 @@ async def get_user_tests_use_case() -> GetUserTestsUseCase:
 
 async def get_test_use_case() -> GetTestUseCase:
     return GetTestUseCase(TestsRepository())
+
+
+async def get_rename_test_use_case() -> RenameTestUseCase:
+    return RenameTestUseCase(TestsRepository())
+
+
+async def get_update_test_use_case() -> UpdateTestUseCase:
+    return UpdateTestUseCase(TestsRepository())
 
 
 async def get_delete_test_use_case() -> DeleteTestUseCase:

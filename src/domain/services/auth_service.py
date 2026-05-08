@@ -20,7 +20,15 @@ class AuthService:
         self.users_repository = users_repository
 
     async def register(self, command: RegisterUserCommand) -> int:
-        """Регистрирует нового пользователя, если email еще не занят."""
+        """
+        Регистрирует нового пользователя, если email еще не занят.
+
+        Args:
+            command: Команда регистрации с email, username и открытым паролем.
+
+        Returns:
+            Идентификатор созданного пользователя.
+        """
         if not await self.users_repository.get_by_email(command.email):
             hashed_password = await self.auth_repository.get_password_hash(command.password)
             user_insert = UserCreateData(
@@ -32,7 +40,15 @@ class AuthService:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Пользователь с таким email уже существует")
 
     async def login(self, command: LoginCommand) -> LoginResult:
-        """Проверяет учетные данные и возвращает пару токенов."""
+        """
+        Проверяет учетные данные пользователя и выпускает пару токенов.
+
+        Args:
+            command: Команда входа с email и открытым паролем.
+
+        Returns:
+            Результат входа с access- и refresh-токенами.
+        """
         if user := await self.users_repository.get_by_email(command.email):
             if await self.auth_repository.verify_password(command.password, user.hashed_password):
                 data: dict = {"sub": str(user.id)}
@@ -45,7 +61,15 @@ class AuthService:
         raise HTTPException(status_code=401, detail="Not authenticated")
 
     async def get_current_user(self, token: str):
-        """Возвращает пользователя по access-токену."""
+        """
+        Возвращает текущего пользователя по access-токену.
+
+        Args:
+            token: JWT access-токен пользователя.
+
+        Returns:
+            Публичные данные пользователя, найденного по токену.
+        """
         payload = await self.auth_repository.decode_token(token)
 
         jti = payload.get('jti')
@@ -68,7 +92,15 @@ class AuthService:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Пользователь не найден')
 
     async def refresh_token(self, token: str) -> LoginResult:
-        """Обновляет access-токен по валидному refresh-токену."""
+        """
+        Обновляет access-токен по валидному refresh-токену.
+
+        Args:
+            token: JWT refresh-токен пользователя.
+
+        Returns:
+            Результат входа с новой парой токенов или признаком истекшего refresh-токена.
+        """
         payload = await self.auth_repository.decode_token(token)
 
         user_id = payload.get('sub')

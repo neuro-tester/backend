@@ -12,6 +12,7 @@ from src.presentation.schemas.api_schemas.response_schemas import ErrorResponse
 
 
 async def app_exception_handler(_: Request, exc: Exception):
+    """Преобразует исключения приложения в HTTP-ответы единого формата."""
     if isinstance(exc, HTTPException):
         return JSONResponse(
             status_code=exc.status_code,

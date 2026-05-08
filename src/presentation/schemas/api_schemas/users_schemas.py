@@ -13,6 +13,7 @@ class CreateUserSchema(BaseModel):
     password: str
 
     def to_command(self) -> RegisterUserCommand:
+        """Преобразует входную схему в команду прикладного слоя."""
         return RegisterUserCommand(
             username=self.username,
             email=str(self.email),
@@ -26,6 +27,7 @@ class UpdateUserSchema(BaseModel):
     password: str | None
 
     def to_command(self, user_id: int) -> UpdateUserCommand:
+        """Преобразует входную схему в команду прикладного слоя."""
         return UpdateUserCommand(
             user_id=user_id,
             username=self.username,
@@ -43,6 +45,7 @@ class FullUserSchema(BaseModel):
 
     @classmethod
     def from_dto(cls, user: UserData) -> "FullUserSchema":
+        """Преобразует DTO прикладного слоя в API-схему."""
         return cls(
             id=user.id,
             username=user.username,
@@ -62,6 +65,7 @@ class FileSchema(BaseModel):
 
     @classmethod
     def from_dto(cls, file: StoredFile) -> "FileSchema":
+        """Преобразует DTO прикладного слоя в API-схему."""
         return cls(
             id=file.id,
             user_id=file.user_id,
@@ -78,6 +82,7 @@ class UserFilesSchema(BaseModel):
 
     @classmethod
     def from_dto(cls, user_files: UserFiles) -> "UserFilesSchema":
+        """Преобразует DTO прикладного слоя в API-схему."""
         return cls(
             user_id=user_files.user_id,
             files=[FileSchema.from_dto(file) for file in user_files.files],

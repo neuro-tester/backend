@@ -1,0 +1,30 @@
+from src.domain.agents.correct_checker import CorrectCheckerAgentService
+from src.domain.agents.flow_control import FlowControlService
+from src.domain.agents.json_agent import JsonAgentService
+from src.domain.agents.promt_agent import PromptAgentService
+from src.domain.agents.scenario_agent import ScenarioAgentService
+from src.infrastructure.neuro_clients.correct_checker.correct_checker import CorrectCheckerAgent
+from src.infrastructure.neuro_clients.flow_control import FlowControl
+from src.infrastructure.neuro_clients.json_agent.json_agent import JsonAgentClient
+from src.infrastructure.neuro_clients.promt_agent.prompt_agent import PromptAgentClient
+from src.infrastructure.neuro_clients.scenario_agent.scenario_agent import ScenarioAgentClient
+
+
+async def get_prompt_agent() -> PromptAgentService:
+    return PromptAgentService(PromptAgentClient())
+
+
+async def get_flow_control() -> FlowControlService:
+    return FlowControlService(FlowControl(PromptAgentClient()))
+
+
+async def get_scenario_agent() -> ScenarioAgentService:
+    return ScenarioAgentService(ScenarioAgentClient())
+
+
+async def get_json_agent() -> JsonAgentService:
+    return JsonAgentService(JsonAgentClient())
+
+
+async def get_correctness_checker_agent() -> CorrectCheckerAgentService:
+    return CorrectCheckerAgentService(CorrectCheckerAgent())

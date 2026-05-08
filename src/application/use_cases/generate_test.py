@@ -33,6 +33,15 @@ class GenerateE2ETestUseCase:
 
     @staticmethod
     def _validate_generated_test(generated_test: dict) -> None:
+        """
+        Проверяет, что агент вернул непустую структуру e2e-теста.
+
+        Args:
+            generated_test: Сырые данные теста, полученные от JSON-агента.
+
+        Returns:
+            None.
+        """
         scenarios = generated_test.get("scenarios") if isinstance(generated_test, dict) else None
         if scenarios is None:
             raise GenerationError("Агент вернул некорректную структуру e2e-теста")
@@ -41,6 +50,15 @@ class GenerateE2ETestUseCase:
             raise EmptyGenerationError("Не найдено релевантных маршрутов по запросу")
 
     async def execute(self, command: GenerateE2ETestCommand) -> GeneratedTest:
+        """
+        Генерирует e2e-тест по пользовательскому запросу и файлам контекста.
+
+        Args:
+            command: Команда с идентификатором пользователя и текстовым запросом на генерацию.
+
+        Returns:
+            DTO созданного теста с идентификатором, названием и структурой сценариев.
+        """
         user_files = await self.files.get_by_user_id(command.user_id)
         file_ids = [file.giga_file_id for file in user_files]
         files_raw = await self.files.get_raws_by_user_id(command.user_id)

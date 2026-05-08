@@ -39,6 +39,7 @@ class Step(BaseModel):
 
     @field_validator("extract_to_shared_data", mode="before")
     def convert_list_to_dict(cls, value):
+        """Нормализует список извлекаемых полей в словарь shared-data."""
         if isinstance(value, list):
             return {item: item for item in value}
         return value

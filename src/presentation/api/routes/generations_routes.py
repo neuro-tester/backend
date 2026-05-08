@@ -2,12 +2,12 @@ import logging
 
 from fastapi import Depends
 
-from src.application.dto.generation import GenerateE2ETestCommand
-from src.application.dto.neuro import JSONAgentStructured
+from src.presentation.api.middlewares.routing_middleware import Router
 from src.application.use_cases.generate_test import GenerateE2ETestUseCase
 from src.presentation.api.dependencies import get_current_user, get_generate_e2e_test_use_case
-from src.presentation.api.middlewares.routing_middleware import Router
 from src.presentation.schemas.api_schemas.neuro_schemas import PromptSchema, JSONAgentData
+from src.application.dto.generation import GenerateE2ETestCommand
+from src.application.dto.neuro import JSONAgentStructured
 
 logger = logging.getLogger(__name__)
 

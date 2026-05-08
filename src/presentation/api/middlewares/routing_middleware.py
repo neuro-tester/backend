@@ -13,6 +13,7 @@ def make_error_response(
         details: str,
         data: dict | None = None,
 ) -> dict:
+    """Формирует стандартный ответ об ошибке."""
     return {
         "model": ErrorResponse,
         "description": description,
@@ -60,9 +61,12 @@ T = TypeVar("T")
 
 
 def wrap_success_response() -> Callable[[Callable[..., Awaitable[T]]], Callable[..., Awaitable[SuccessResponse[T]]]]:
+    """Оборачивает успешный результат контроллера в стандартный формат."""
     def decorator(func: Callable[..., Awaitable[T]]) -> Callable[..., Awaitable[SuccessResponse[T]]]:
+        """Возвращает декоратор для оборачивания обработчика."""
         @wraps(func)
         async def wrapper(*args, **kwargs) -> SuccessResponse[T]:
+            """Оборачивает исходную функцию дополнительной инфраструктурной логикой."""
             result = await func(*args, **kwargs)
             return SuccessResponse(success=True, data=result)
 
@@ -85,6 +89,7 @@ class Router:
         )
 
     def get_router(self) -> APIRouter:
+        """Возвращает внутренний FastAPI router."""
         return self.router
 
     @staticmethod
@@ -96,7 +101,9 @@ class Router:
             summary: str | None = None,
             **kwargs
     ):
+        """Регистрирует HTTP-метод с унифицированной обработкой ответа."""
         def decorator(func: Callable):
+            """Возвращает декоратор для оборачивания обработчика."""
             route_decorator = router_method(
                 path,
                 response_model=BaseResponse(response_model),
@@ -112,20 +119,25 @@ class Router:
 
     def get(self, path: str, response_model: Type[Any] = None, *, summary: str | None = None,
             dependencies: Sequence[params.Depends] | None = None, **kwargs):
+        """Регистрирует GET-обработчик с унифицированной схемой ответа."""
         return self.__api_method(self.router.get, path, response_model, summary, dependencies, **kwargs)
 
     def post(self, path: str, response_model: Type[Any] = None, *, summary: str | None = None,
              dependencies: Sequence[params.Depends] | None = None, **kwargs):
+        """Регистрирует POST-обработчик с унифицированной схемой ответа."""
         return self.__api_method(self.router.post, path, response_model, summary, dependencies, **kwargs)
 
     def put(self, path: str, response_model: Type[Any] = None, *, summary: str | None = None,
             dependencies: Sequence[params.Depends] | None = None, **kwargs):
+        """Регистрирует PUT-обработчик с унифицированной схемой ответа."""
         return self.__api_method(self.router.put, path, response_model, summary, dependencies, **kwargs)
 
     def patch(self, path: str, response_model: Type[Any] = None, *, summary: str | None = None,
               dependencies: Sequence[params.Depends] | None = None, **kwargs):
+        """Регистрирует PATCH-обработчик с унифицированной схемой ответа."""
         return self.__api_method(self.router.patch, path, response_model, summary, dependencies, **kwargs)
 
     def delete(self, path: str, response_model: Type[Any] = None, *, summary: str | None = None,
                dependencies: Sequence[params.Depends] | None = None, **kwargs):
+        """Регистрирует DELETE-обработчик с унифицированной схемой ответа."""
         return self.__api_method(self.router.delete, path, response_model, summary, dependencies, **kwargs)

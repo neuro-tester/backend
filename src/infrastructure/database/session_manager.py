@@ -11,6 +11,7 @@ def database_manager(func):
 
     @functools.wraps(func)
     async def wrapper(*args, **kwargs):
+        """Оборачивает исходную функцию дополнительной инфраструктурной логикой."""
         f_name = func.__name__
         logger.debug(f"[{f_name}] Инициализация сессии БД")
 

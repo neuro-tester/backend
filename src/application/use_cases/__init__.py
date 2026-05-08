@@ -7,6 +7,7 @@ from src.application.use_cases.manage_tests import (
     DeleteTestUseCase,
     GetTestUseCase,
     GetUserTestsUseCase,
+    RenameTestUseCase,
     UpdateTestUseCase,
 )
 from src.application.use_cases.manage_users import (
@@ -31,6 +32,7 @@ __all__ = [
     "LoginUserUseCase",
     "RefreshTokenUseCase",
     "RegisterUserUseCase",
+    "RenameTestUseCase",
     "UpdateTestUseCase",
     "UpdateUserUseCase",
     "UploadUserFileUseCase",

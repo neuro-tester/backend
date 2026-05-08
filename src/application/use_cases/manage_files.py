@@ -9,6 +9,15 @@ class GetUserFilesUseCase:
         self.files = files
 
     async def execute(self, user_id: int) -> UserFiles:
+        """
+        Возвращает список файлов, принадлежащих пользователю.
+
+        Args:
+            user_id: Идентификатор пользователя.
+
+        Returns:
+            DTO со списком файлов пользователя.
+        """
         return UserFiles(user_id=user_id, files=await self.files.get_by_user_id(user_id))
 
 
@@ -19,6 +28,15 @@ class UploadUserFileUseCase:
         self.llm_file_storage = llm_file_storage
 
     async def execute(self, command: UploadFileCommand) -> StoredFile:
+        """
+        Загружает файл в объектное и LLM-хранилище, затем сохраняет метаданные.
+
+        Args:
+            command: Команда с пользователем, именем файла, содержимым и MIME-типом.
+
+        Returns:
+            Метаданные сохраненного файла.
+        """
         file_url = await self.file_storage.upload(
             command.filename,
             command.content,
@@ -38,6 +56,15 @@ class DeleteUserFileUseCase:
         self.file_storage = file_storage
 
     async def execute(self, file_key: str) -> StoredFile | None:
+        """
+        Удаляет файл из объектного хранилища и очищает его метаданные.
+
+        Args:
+            file_key: Ключ файла в хранилище.
+
+        Returns:
+            Метаданные удаленного файла.
+        """
         await self.file_storage.delete(file_key)
         deleted_file = await self.files.delete(file_key)
         if not deleted_file:

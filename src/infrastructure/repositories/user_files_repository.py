@@ -12,14 +12,53 @@ class UserFilesRepository(IUserFilesRepository):
         self.storage = storage
 
     async def get_by_user_id(self, user_id: int) -> list[StoredFile]:
+        """
+        Возвращает метаданные файлов пользователя.
+
+        Args:
+            user_id: Идентификатор владельца файлов.
+
+        Returns:
+            Список DTO с метаданными файлов пользователя.
+        """
         return await self.files_repository.get_by_user_id(user_id)
 
     async def get_raws_by_user_id(self, user_id: int) -> list[bytes]:
+        """
+        Загружает бинарное содержимое всех файлов пользователя из S3.
+
+        Args:
+            user_id: Идентификатор владельца файлов.
+
+        Returns:
+            Список байтовых представлений файлов пользователя.
+        """
         files = await self.get_by_user_id(user_id)
         return [await self.storage.download(file.filename) for file in files]
 
     async def save(self, user_id: int, filename: str, file_url: str, giga_file_id: str) -> StoredFile | None:
+        """
+        Сохраняет метаданные файла пользователя.
+
+        Args:
+            user_id: Идентификатор владельца файла.
+            filename: Имя или ключ файла.
+            file_url: URL файла в объектном хранилище.
+            giga_file_id: Идентификатор файла в LLM-хранилище.
+
+        Returns:
+            Метаданные сохраненного файла или None, если запись не создана.
+        """
         return await self.files_repository.save(user_id, filename, file_url, giga_file_id)
 
     async def delete(self, file_key: str) -> StoredFile | None:
+        """
+        Удаляет метаданные файла пользователя.
+
+        Args:
+            file_key: Ключ или имя файла.
+
+        Returns:
+            Метаданные удаленного файла или None, если запись не найдена.
+        """
         return await self.files_repository.delete(file_key)

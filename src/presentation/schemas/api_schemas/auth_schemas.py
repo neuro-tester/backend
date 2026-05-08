@@ -8,6 +8,7 @@ class LoginUserSchema(BaseModel):
     password: str
 
     def to_command(self) -> LoginCommand:
+        """Преобразует входную схему в команду прикладного слоя."""
         return LoginCommand(email=str(self.email), password=self.password)
 
 
@@ -21,6 +22,7 @@ class TokensSchema(BaseModel):
 
     @classmethod
     def from_dto(cls, tokens: TokenPair) -> "TokensSchema":
+        """Преобразует DTO прикладного слоя в API-схему."""
         return cls(access_token=tokens.access_token, refresh_token=tokens.refresh_token)
 
 
@@ -30,6 +32,7 @@ class LoginSchema(BaseModel):
 
     @classmethod
     def from_dto(cls, result: LoginResult) -> "LoginSchema":
+        """Преобразует DTO прикладного слоя в API-схему."""
         return cls(
             refresh_expired=result.refresh_expired,
             tokens=TokensSchema.from_dto(result.tokens) if result.tokens else None,

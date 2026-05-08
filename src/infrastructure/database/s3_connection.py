@@ -5,6 +5,7 @@ from src.config import config
 
 
 async def get_s3_client():
+    """Создает асинхронный S3-клиент для работы с объектным хранилищем."""
     session = aioboto3.Session()
     async with session.client(
             "s3",

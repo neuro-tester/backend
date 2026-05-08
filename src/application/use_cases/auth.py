@@ -13,6 +13,15 @@ class RegisterUserUseCase:
         self.auth_repository = auth_repository
 
     async def execute(self, command: RegisterUserCommand) -> int:
+        """
+        Регистрирует нового пользователя, если email еще не занят.
+
+        Args:
+            command: Команда с email, username и открытым паролем пользователя.
+
+        Returns:
+            Идентификатор созданного пользователя.
+        """
         if await self.users.get_by_email(command.email):
             raise ApplicationError("Пользователь с таким email уже существует")
 
@@ -32,6 +41,15 @@ class LoginUserUseCase:
         self.auth_repository = auth_repository
 
     async def execute(self, command: LoginCommand) -> LoginResult:
+        """
+        Проверяет учетные данные пользователя и выпускает пару токенов.
+
+        Args:
+            command: Команда с email и открытым паролем пользователя.
+
+        Returns:
+            Результат входа с access- и refresh-токенами.
+        """
         user = await self.users.get_by_email(command.email)
         if not user:
             raise PermissionDeniedError("Not authenticated")
@@ -51,6 +69,15 @@ class RefreshTokenUseCase:
         self.auth_repository = auth_repository
 
     async def execute(self, refresh_token: str) -> LoginResult:
+        """
+        Проверяет refresh-токен и выпускает новый access-токен.
+
+        Args:
+            refresh_token: JWT refresh-токен пользователя.
+
+        Returns:
+            Результат входа с новой парой токенов или признаком истекшего refresh-токена.
+        """
         payload = await self.auth_repository.decode_token(refresh_token)
 
         user_id = payload.get("sub")

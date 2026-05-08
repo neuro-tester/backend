@@ -12,6 +12,7 @@ class RetrievalModelClient:
         self.vectorstore = None
 
     async def build_model(self, files: list):
+        """Создает retrieval-модель для поиска по документам."""
         documents = []
 
         for file_content in files:
@@ -40,6 +41,7 @@ class RetrievalModelClient:
         )
 
     async def get_model(self):
+        """Возвращает инициализированную retrieval-модель."""
         if not self.vectorstore:
             raise NotImplementedError("Не вызван build_model()")
         return self.vectorstore.as_retriever(search_kwargs={"k": 5})

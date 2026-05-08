@@ -1,0 +1,65 @@
+from src.presentation.api.dependencies.agents import (
+    get_correctness_checker_agent,
+    get_flow_control,
+    get_json_agent,
+    get_prompt_agent,
+    get_scenario_agent,
+)
+from src.presentation.api.dependencies.repositories import get_user_files_repository
+from src.presentation.api.dependencies.security import get_current_user
+from src.presentation.api.dependencies.services import (
+    get_auth_service,
+    get_tests_service,
+    get_users_service,
+)
+from src.presentation.api.dependencies.test_executor import get_test_executor
+from src.presentation.api.dependencies.use_cases import (
+    get_delete_test_use_case,
+    get_delete_user_file_use_case,
+    get_delete_user_use_case,
+    get_execute_e2e_test_use_case,
+    get_generate_e2e_test_use_case,
+    get_login_user_use_case,
+    get_refresh_token_use_case,
+    get_register_user_use_case,
+    get_rename_test_use_case,
+    get_test_use_case,
+    get_update_test_use_case,
+    get_update_user_use_case,
+    get_upload_user_file_use_case,
+    get_user_files_use_case,
+    get_user_tests_use_case,
+    get_user_use_case,
+    get_users_use_case,
+)
+
+__all__ = [
+    "get_auth_service",
+    "get_correctness_checker_agent",
+    "get_current_user",
+    "get_delete_test_use_case",
+    "get_delete_user_file_use_case",
+    "get_delete_user_use_case",
+    "get_execute_e2e_test_use_case",
+    "get_flow_control",
+    "get_generate_e2e_test_use_case",
+    "get_json_agent",
+    "get_login_user_use_case",
+    "get_prompt_agent",
+    "get_refresh_token_use_case",
+    "get_register_user_use_case",
+    "get_rename_test_use_case",
+    "get_scenario_agent",
+    "get_test_executor",
+    "get_test_use_case",
+    "get_tests_service",
+    "get_update_test_use_case",
+    "get_update_user_use_case",
+    "get_upload_user_file_use_case",
+    "get_user_files_repository",
+    "get_user_files_use_case",
+    "get_user_tests_use_case",
+    "get_user_use_case",
+    "get_users_service",
+    "get_users_use_case",
+]

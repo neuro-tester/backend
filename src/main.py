@@ -2,8 +2,8 @@ import logging
 
 import uvicorn
 
+from src.presentation.lifespan import AppCreator
 from src.config import config
-from src.presentation.api.lifespan.app_creator import AppCreator
 
 logging.basicConfig(
     level=logging.INFO,

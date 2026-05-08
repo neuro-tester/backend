@@ -9,6 +9,12 @@ class GetUsersUseCase:
         self.users = users
 
     async def execute(self) -> list[UserData]:
+        """
+        Возвращает список всех пользователей.
+
+        Returns:
+            Список публичных DTO пользователей.
+        """
         return await self.users.get_all()
 
 
@@ -17,6 +23,15 @@ class GetUserUseCase:
         self.users = users
 
     async def execute(self, user_id: int) -> UserData:
+        """
+        Возвращает пользователя по идентификатору.
+
+        Args:
+            user_id: Идентификатор пользователя.
+
+        Returns:
+            Публичные данные найденного пользователя.
+        """
         user = await self.users.get_by_id(user_id)
         if not user:
             raise NotFoundError("User not found")
@@ -29,6 +44,15 @@ class UpdateUserUseCase:
         self.auth_repository = auth_repository
 
     async def execute(self, command: UpdateUserCommand) -> UserData:
+        """
+        Обновляет профиль пользователя и при необходимости хэширует новый пароль.
+
+        Args:
+            command: Команда с идентификатором пользователя и обновляемыми полями.
+
+        Returns:
+            Актуальные публичные данные пользователя.
+        """
         hashed_password = None
         if command.password:
             hashed_password = await self.auth_repository.hash(command.password)
@@ -51,6 +75,15 @@ class DeleteUserUseCase:
         self.users = users
 
     async def execute(self, user_id: int) -> UserData:
+        """
+        Удаляет пользователя по идентификатору.
+
+        Args:
+            user_id: Идентификатор пользователя.
+
+        Returns:
+            Публичные данные удаленного пользователя.
+        """
         user = await self.users.delete(user_id)
         if not user:
             raise NotFoundError("User not found")
