@@ -5,7 +5,7 @@ from src.infrastructure.neuro_clients.scenario_agent.scenario_agent import Scena
 
 
 class ScenarioAgentService(IScenarioAgentService):
-    """Сервис генерации подробных e2e-сценариев по выбранным потокам."""
+    """Сервис генерации подробных e2e-сценариев по результатам от промт-агента и расширенных потоков, с учетом прикрепленных файлов."""
 
     def __init__(self, agent_client: ScenarioAgentClient):
         self.agent = agent_client

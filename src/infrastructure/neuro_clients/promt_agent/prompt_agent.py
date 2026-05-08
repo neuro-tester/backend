@@ -23,14 +23,14 @@ class PromptAgentClient:
         }
 
     def __build_system_message(self):
-        """Формирует системное сообщение для LLM-клиента."""
+        """Формирует системное сообщение для LLM-агента."""
         _path = pathlib.Path(__file__).parent.absolute()
         with open(str(_path.as_posix()) + "/system_message.txt", "r") as file:
             read_system_message = file.read()
         self.system_message = SystemMessage(read_system_message)
 
     async def send_prompt(self, message: HumanMessage):
-        """Отправляет prompt в LLM-клиент и возвращает структурированный ответ."""
+        """Отправляет prompt в LLM-клиент и возвращает структурированный ответ в виде сгенерированных сценариев"""
         messages = [self.system_message, message]
         structed_model = self.model.with_structured_output(PromptAgentFirstVar)
         result = await structed_model.ainvoke(messages)

@@ -11,7 +11,7 @@ class PromptAgentService(IPromptAgentService):
         self.agent = agent_client
 
     async def prompt(self, message_text: str, giga_ids: list[str]):
-        """Отправляет пользовательский запрос prompt-агенту с прикрепленными файлами."""
+        """Отправляет пользовательский запрос промт-агенту с прикрепленными файлами."""
         human_message = HumanMessage(
             content=message_text,
             additional_kwargs={'attachments': giga_ids}

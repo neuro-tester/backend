@@ -15,11 +15,11 @@ from src.application.use_cases.manage_users import (
     GetUsersUseCase,
     UpdateUserUseCase,
 )
-from src.domain.agents.correct_checker import CorrectCheckerAgentService
-from src.domain.agents.flow_control import FlowControlService
-from src.domain.agents.json_agent import JsonAgentService
-from src.domain.agents.promt_agent import PromptAgentService
-from src.domain.agents.scenario_agent import ScenarioAgentService
+from application.services_agents.correct_checker import CorrectCheckerAgentService
+from application.services_agents.flow_control import FlowControlService
+from application.services_agents.json_agent import JsonAgentService
+from application.services_agents.promt_agent import PromptAgentService
+from application.services_agents.scenario_agent import ScenarioAgentService
 from src.infrastructure.http_client.test_executor import TestExecutor
 from src.infrastructure.neuro_clients.correct_checker.correct_checker import CorrectCheckerAgent
 from src.infrastructure.neuro_clients.flow_control import FlowControl

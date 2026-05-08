@@ -18,7 +18,7 @@ class CorrectCheckerAgent:
         self.__build_system_message()
 
     def __build_system_message(self):
-        """Формирует системное сообщение для LLM-клиента."""
+        """Формирует системное сообщение для LLM-агента."""
         _path = pathlib.Path(__file__).parent.absolute()
         with open(str(_path.as_posix()) + "/system_message.txt", "r") as file:
             read_system_message = file.read()
@@ -26,7 +26,8 @@ class CorrectCheckerAgent:
         self.system_message = SystemMessage(read_system_message)
 
     async def send_prompt(self, planned_message: str, generated_message: str):
-        """Отправляет prompt в LLM-клиент и возвращает структурированный ответ."""
+        """Отправляет промт в LLM-агента и возвращает структурированный ответ в
+        виде оценки соответствия между запланированными сценариями и сгенерированными тестами."""
         prompt = ChatPromptTemplate.from_messages(
             [
                 self.system_message,

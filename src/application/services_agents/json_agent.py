@@ -5,7 +5,7 @@ from src.infrastructure.neuro_clients.json_agent.json_agent import JsonAgentClie
 
 
 class JsonAgentService(IJsonAgentService):
-    """Сервис преобразования текстовых сценариев в структурированный JSON теста."""
+    """Сервис преобразования текстовых сценариев в структурированный JSON-формат, пригодный для автоматического исполнения тестов."""
 
     def __init__(self, agent_client: JsonAgentClient):
         self.agent = agent_client

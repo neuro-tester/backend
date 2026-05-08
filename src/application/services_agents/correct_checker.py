@@ -5,13 +5,13 @@ from src.infrastructure.neuro_clients.correct_checker.correct_checker import Cor
 
 
 class CorrectCheckerAgentService(ICorrectCheckerAgentService):
-    """Сервис проверки соответствия сгенерированного теста исходному плану."""
+    """Сервис проверки соответствия сгенерированных тестов исходному замыслу, на основе сравнения вывода промт- и json-агентов."""
 
     def __init__(self, agent_client: CorrectCheckerAgent):
         self.agent = agent_client
 
     async def prompt(self, planned_message_text: str, generated_message_text: str):
-        """Проверяет сгенерированный результат относительно исходного плана."""
+        """Отправляет результаты от промт- и json-агентов correct-checker агенту для сравнения и оценки соответствия."""
         result = await self.agent.send_prompt(planned_message_text, generated_message_text)
         return result
 
