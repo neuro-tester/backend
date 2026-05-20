@@ -6,21 +6,16 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
+from src.application.interfaces.llm import IAgentChatModelFactory
 from src.application.dto.neuro import JSONAgentStructured
-from src.config import config
-from src.infrastructure.neuro_clients.gigachat_factory import create_gigachat
+from src.infrastructure.neuro_clients.agent_chat_model_factory import create_agent_chat_model_factory
 
 logger = logging.getLogger(__name__)
 
 
 class JsonAgentClient:
-    def __init__(self):
-        self.model = create_gigachat(
-            model="GigaChat-2-MAX",
-            credentials=config.EMB_TOKEN,
-            timeout=120.0,
-            max_retries=2
-        )
+    def __init__(self, model_factory: IAgentChatModelFactory | None = None):
+        self.model = (model_factory or create_agent_chat_model_factory()).create()
         self.__build_system_message()
 
         self.parser = JsonOutputParser(pydantic_object=JSONAgentStructured)
@@ -34,8 +29,8 @@ class JsonAgentClient:
         self.system_message = SystemMessage(read_system_message)
 
     async def send_prompt(self, message: HumanMessage):
-
         """Отправляет промт в LLM-агента и возвращает структурированный ответ в виде JSON-тестов, соответствующий схеме JSONAgentStructured."""
+
         prompt = ChatPromptTemplate.from_messages([
             self.system_message,
             ("human", "{question}\n\n{format_instructions}")

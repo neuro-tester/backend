@@ -24,5 +24,11 @@ class Config(Settings):
     APP_HOST: str = Field(default="0.0.0.0")
     APP_PORT: int = Field(default=8000)
 
+    AGENT_LLM_PROVIDER: str = Field(default="gigachat")  # gigachat | ollama
+    AGENT_LLM_TEMPERATURE: float = Field(default=0.7)
+
+    OLLAMA_BASE_URL: str = Field(default="http://ollama:11434")
+    OLLAMA_AGENT_MODEL: str = Field(default="qwen2.5:7b")
+
 
 config = Config()

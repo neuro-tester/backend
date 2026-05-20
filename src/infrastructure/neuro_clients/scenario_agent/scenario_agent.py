@@ -4,20 +4,14 @@ import re
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.prompts import ChatPromptTemplate
 
-from src.config import config
-from src.infrastructure.neuro_clients.gigachat_factory import create_gigachat
+from src.application.interfaces.llm import IAgentChatModelFactory
+from src.infrastructure.neuro_clients.agent_chat_model_factory import create_agent_chat_model_factory
 from src.infrastructure.neuro_clients.retrieval_model import RetrievalModelClient
 
 
 class ScenarioAgentClient:
-    def __init__(self):
-        self.model = create_gigachat(
-            model="GigaChat-2-MAX",
-            credentials=config.EMB_TOKEN,
-            allow_any_tool_choice_fallback=True,
-            timeout=120.0,
-            max_retries=2
-        )
+    def __init__(self, model_factory: IAgentChatModelFactory | None = None):
+        self.model = (model_factory or create_agent_chat_model_factory()).create()
         self.__build_system_message()
 
     def __build_system_message(self):

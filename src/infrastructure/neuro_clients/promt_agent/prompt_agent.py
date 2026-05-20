@@ -1,22 +1,22 @@
 import pathlib
+import logging
 
 from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.output_parsers import JsonOutputParser
+from langchain_core.prompts import ChatPromptTemplate
 
+from src.application.interfaces.llm import IAgentChatModelFactory
 from src.application.dto.neuro import PromptAgentFirstVar
-from src.config import config
-from src.infrastructure.neuro_clients.gigachat_factory import create_gigachat
+from src.infrastructure.neuro_clients.agent_chat_model_factory import create_agent_chat_model_factory
+
+logger = logging.getLogger(__name__)
 
 
 class PromptAgentClient:
-    def __init__(self):
-        self.model = create_gigachat(
-            model="GigaChat-2-MAX",
-            credentials=config.EMB_TOKEN,
-            temperature=0.7,
-            timeout=120.0,
-            max_retries=2
-        )
+    def __init__(self, model_factory: IAgentChatModelFactory | None = None):
+        self.model = (model_factory or create_agent_chat_model_factory()).create()
         self.__build_system_message()
+        self.parser = JsonOutputParser(pydantic_object=PromptAgentFirstVar)
         self.variations = {
             "flow_selection": "это режим работы, когда ты получаешь запрос от пользователя и придумываешь подходящие сценарии.",
             "flow_expansion": "это режим работы, когда ты получаешь запрос с одним сценарием и расширяешь его, добавляя ему полноту и описывая все возможные шаги"
@@ -31,7 +31,31 @@ class PromptAgentClient:
 
     async def send_prompt(self, message: HumanMessage):
         """Отправляет prompt в LLM-клиент и возвращает структурированный ответ в виде сгенерированных сценариев"""
-        messages = [self.system_message, message]
-        structed_model = self.model.with_structured_output(PromptAgentFirstVar)
-        result = await structed_model.ainvoke(messages)
-        return result
+        prompt = ChatPromptTemplate.from_messages([
+            self.system_message,
+            (
+                "human",
+                "{question}\n\n"
+                "Верни только валидный JSON без markdown-разметки и пояснений. "
+                "JSON должен строго соответствовать схеме ниже.\n"
+                "{format_instructions}",
+            ),
+        ])
+
+        chain = prompt | self.model
+        response = await chain.ainvoke({
+            "question": message.content,
+            "format_instructions": self.parser.get_format_instructions(),
+        })
+
+        try:
+            parsed = self.parser.parse(response.content)
+            return PromptAgentFirstVar.model_validate(parsed)
+        except Exception as e:
+            logger.error("Failed to parse prompt agent response: %s", e)
+            return PromptAgentFirstVar(
+                goal=message.content,
+                scenarios=[],
+                context="Не удалось разобрать ответ LLM в ожидаемую структуру.",
+                data="",
+            )
