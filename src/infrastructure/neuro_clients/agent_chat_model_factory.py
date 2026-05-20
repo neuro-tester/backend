@@ -1,0 +1,46 @@
+from langchain_core.language_models.chat_models import BaseChatModel
+
+from src.application.interfaces.llm import IAgentChatModelFactory
+from src.config import config
+from src.infrastructure.neuro_clients.gigachat_factory import create_gigachat
+from src.infrastructure.neuro_clients.ollama_generate_chat_model import OllamaGenerateChatModel
+
+
+class GigaChatAgentModelFactory(IAgentChatModelFactory):
+    def create(self) -> BaseChatModel:
+        return create_gigachat(
+            model="GigaChat-2-MAX",
+            temperature=config.AGENT_LLM_TEMPERATURE,
+            timeout=120.0,
+            max_retries=2,
+        )
+
+
+class OllamaAgentModelFactory(IAgentChatModelFactory):
+    def create(self) -> BaseChatModel:
+        return OllamaGenerateChatModel(
+            model=config.OLLAMA_AGENT_MODEL,
+            base_url=config.OLLAMA_BASE_URL,
+            temperature=config.AGENT_LLM_TEMPERATURE,
+        )
+
+
+def create_agent_chat_model_factory() -> IAgentChatModelFactory:
+    provider = config.AGENT_LLM_PROVIDER.strip().lower()
+    if provider == "ollama":
+        return OllamaAgentModelFactory()
+    if provider == "gigachat":
+        return GigaChatAgentModelFactory()
+    raise ValueError(f"Unsupported agent LLM provider: {config.AGENT_LLM_PROVIDER}")
+
+
+def create_agent_chat_model() -> BaseChatModel:
+    return create_agent_chat_model_factory().create()
+
+
+__all__ = [
+    "GigaChatAgentModelFactory",
+    "OllamaAgentModelFactory",
+    "create_agent_chat_model",
+    "create_agent_chat_model_factory",
+]
