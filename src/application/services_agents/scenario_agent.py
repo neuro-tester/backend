@@ -19,6 +19,8 @@ class ScenarioAgentService(IScenarioAgentService):
         result = await self.agent.send_prompt(human_message, files)
         return result
 
-    async def generate(self, flow_text: str, files_raw: list[bytes | str], file_ids: list[str]):
+    async def generate(self, flow_text: str, files_raw: list[bytes | str], file_ids: list[str], regeneration_prompt: str | None = None) -> str:
         """Генерирует подробные сценарии."""
+        if regeneration_prompt:
+            flow_text = f"{flow_text}\n\n{regeneration_prompt}"
         return await self.prompt(flow_text, files_raw, file_ids)

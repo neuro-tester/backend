@@ -93,10 +93,36 @@ class TestsRepository(ITestsRepository):
         created_document = await collection.find_one({"_id": result.inserted_id})
         return TestsRepository._to_saved_test(created_document)
 
+    # @staticmethod
+    # async def update(test_id: str, test: dict[str, Any]) -> SavedTest | None:
+    #     """
+    #     Обновляет содержимое сохраненного теста.
+
+    #     Args:
+    #         test_id: Строковое представление ObjectId теста.
+    #         test: Новая структура e2e-теста.
+
+    #     Returns:
+    #         Обновленный сохраненный тест или None, если ObjectId некорректен либо документ отсутствует.
+    #     """
+    #     if not ObjectId.is_valid(test_id):
+    #         return None
+
+    #     await collection.update_one(
+    #         {"_id": ObjectId(test_id)},
+    #         {"$set": {"test": test}},
+    #     )
+
+    #     updated_document = await collection.find_one({"_id": ObjectId(test_id)})
+
+    #     if updated_document is not None:
+    #         return TestsRepository._to_saved_test(updated_document)
+    #     return None
+
     @staticmethod
     async def update(test_id: str, test: dict[str, Any]) -> SavedTest | None:
         """
-        Обновляет содержимое сохраненного теста.
+        Обновляет содержимое сохраненного теста и удаляет устаревшие результаты выполнения.
 
         Args:
             test_id: Строковое представление ObjectId теста.
@@ -110,11 +136,13 @@ class TestsRepository(ITestsRepository):
 
         await collection.update_one(
             {"_id": ObjectId(test_id)},
-            {"$set": {"test": test}},
+            {
+                "$set": {"test": test},
+                "$unset": {"execution_results": ""} 
+            }
         )
 
         updated_document = await collection.find_one({"_id": ObjectId(test_id)})
-
         if updated_document is not None:
             return TestsRepository._to_saved_test(updated_document)
         return None
@@ -164,3 +192,10 @@ class TestsRepository(ITestsRepository):
         if deleted_document is not None:
             return TestsRepository._to_saved_test(deleted_document)
         return None
+    
+    @staticmethod
+    async def update_execution_result(self, test_id: str, execution_result: dict) -> None:
+        await self.collection.update_one(
+            {"_id": test_id},
+            {"$set": {"execution_results": execution_result}}
+        )

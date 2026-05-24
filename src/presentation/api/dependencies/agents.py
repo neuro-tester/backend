@@ -1,3 +1,5 @@
+from src.application.services_agents.result_checker import ResultCheckerAgentService
+from src.infrastructure.neuro_clients.result_checker.result_checker import ResultCheckerAgentClient
 from src.application.services_agents.correct_checker import CorrectCheckerAgentService
 from src.application.services_agents.flow_control import FlowControlService
 from src.application.services_agents.json_agent import JsonAgentService
@@ -28,3 +30,6 @@ async def get_json_agent() -> JsonAgentService:
 
 async def get_correctness_checker_agent() -> CorrectCheckerAgentService:
     return CorrectCheckerAgentService(CorrectCheckerAgent())
+
+async def get_result_checker_agent() -> ResultCheckerAgentService:
+    return ResultCheckerAgentService(ResultCheckerAgentClient())

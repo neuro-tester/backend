@@ -1,3 +1,6 @@
+from src.application.services_agents.result_checker import ResultCheckerAgentService
+from src.application.use_cases.generate_and_validate_test import GenerateAndValidateE2ETestUseCase
+from src.infrastructure.neuro_clients.result_checker.result_checker import ResultCheckerAgentClient
 from src.application.use_cases.auth import LoginUserUseCase, RefreshTokenUseCase, RegisterUserUseCase
 from src.application.use_cases.execute_test import ExecuteE2ETestUseCase
 from src.application.use_cases.generate_test import GenerateE2ETestUseCase
@@ -113,3 +116,16 @@ async def get_generate_e2e_test_use_case() -> GenerateE2ETestUseCase:
 
 async def get_execute_e2e_test_use_case() -> ExecuteE2ETestUseCase:
     return ExecuteE2ETestUseCase(TestsRepository(), TestExecutor())
+
+async def get_generate_and_validate_e2e_test_use_case() -> GenerateAndValidateE2ETestUseCase:
+    return GenerateAndValidateE2ETestUseCase(
+        files=UserFilesRepository(FilesRepository(), S3Repository()),
+        tests=TestsRepository(),
+        prompt_generator=PromptAgentService(PromptAgentClient()),
+        flow_generator=FlowControlService(FlowControl(PromptAgentClient())),
+        scenario_generator=ScenarioAgentService(ScenarioAgentClient()),
+        json_generator=JsonAgentService(JsonAgentClient()),
+        # correctness_checker=CorrectCheckerAgentService(CorrectCheckerAgent()),
+        result_checker=ResultCheckerAgentService(ResultCheckerAgentClient())
+    )
+

@@ -205,3 +205,7 @@ class ITestsRepository(ABC):
         Returns:
             Удаленный сохраненный тест или None, если запись не найдена.
         """
+
+    @abstractmethod
+    async def update_execution_result(self, test_id: str, execution_result: dict) -> None:
+        """Сохраняет результат выполнения теста, не изменяя исходный test."""
