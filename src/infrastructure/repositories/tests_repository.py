@@ -194,8 +194,11 @@ class TestsRepository(ITestsRepository):
         return None
     
     @staticmethod
-    async def update_execution_result(self, test_id: str, execution_result: dict) -> None:
-        await self.collection.update_one(
-            {"_id": test_id},
+    async def update_execution_result(test_id: str, execution_result: dict) -> None:
+        """Сохраняет результат выполнения теста."""
+        if not ObjectId.is_valid(test_id):
+            return
+        await collection.update_one(
+            {"_id": ObjectId(test_id)},
             {"$set": {"execution_results": execution_result}}
         )
