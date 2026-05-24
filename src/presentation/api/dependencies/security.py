@@ -4,6 +4,7 @@ from fastapi import Security
 from fastapi.security import HTTPBearer
 
 from src.application.common.exceptions import PermissionDeniedError
+from src.domain.entities.users import User
 from src.infrastructure.repositories.auth_repository import AuthRepository
 from src.infrastructure.repositories.users_repository import UsersRepository
 
@@ -30,4 +31,18 @@ async def get_current_user(token=Security(auth_scheme)):
     user = await UsersRepository().get_by_id(int(user_id))
     if not user:
         raise PermissionDeniedError("Пользователь не найден")
-    return user
+    return User(
+        id=user.id,
+        username=user.username,
+        email=user.email,
+        role=user.role,
+        created_at=user.created_at,
+        updated_at=user.updated_at,
+    )
+
+
+async def get_current_admin(current_user: User = Security(get_current_user)):
+    """Возвращает текущего пользователя, если он администратор."""
+    if not current_user.is_admin():
+        raise PermissionDeniedError("Требуется роль администратора")
+    return current_user

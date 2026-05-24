@@ -28,6 +28,7 @@ async def start_sending_requests(
             user_id=current_user.id,
             test_id=test_id,
             base_url=base_url,
+            is_admin=current_user.is_admin(),
         )
     )
     logger.info(f"UPDATED\n{updated}")

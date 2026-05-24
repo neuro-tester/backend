@@ -1,3 +1,4 @@
+from enum import Enum
 from typing import List
 
 from pydantic import BaseModel, EmailStr
@@ -5,6 +6,11 @@ from pydantic import BaseModel, EmailStr
 from src.application.dto.auth import RegisterUserCommand
 from src.application.dto.files import StoredFile, UserFiles
 from src.application.dto.users import UpdateUserCommand, UserData
+
+
+class UserRole(str, Enum):
+    USER = "user"
+    ADMIN = "admin"
 
 
 class CreateUserSchema(BaseModel):
@@ -22,9 +28,10 @@ class CreateUserSchema(BaseModel):
 
 
 class UpdateUserSchema(BaseModel):
-    username: str | None
-    email: EmailStr | None
-    password: str | None
+    username: str | None = None
+    email: EmailStr | None = None
+    password: str | None = None
+    role: UserRole | None = None
 
     def to_command(self, user_id: int) -> UpdateUserCommand:
         """Преобразует входную схему в команду прикладного слоя."""
@@ -33,6 +40,7 @@ class UpdateUserSchema(BaseModel):
             username=self.username,
             email=str(self.email) if self.email else None,
             password=self.password,
+            role=self.role.value if self.role else None,
         )
 
 
@@ -40,6 +48,7 @@ class FullUserSchema(BaseModel):
     id: int
     username: str
     email: EmailStr
+    role: UserRole
     created_at: int
     updated_at: int
 
@@ -50,6 +59,7 @@ class FullUserSchema(BaseModel):
             id=user.id,
             username=user.username,
             email=user.email,
+            role=UserRole(user.role),
             created_at=user.created_at,
             updated_at=user.updated_at,
         )

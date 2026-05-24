@@ -27,16 +27,20 @@ class GetUserTestsUseCase:
     def __init__(self, tests: ITestsRepository):
         self.tests = tests
 
-    async def execute(self, user_id: int) -> list[SavedTest]:
+    async def execute(self, user_id: int, requester_id: int, is_admin: bool = False) -> list[SavedTest]:
         """
         Возвращает все сохраненные тесты пользователя.
 
         Args:
             user_id: Идентификатор пользователя.
+            requester_id: Идентификатор пользователя, выполняющего операцию.
+            is_admin: Признак административного доступа.
 
         Returns:
             Список сохраненных тестов пользователя.
         """
+        if not is_admin and user_id != requester_id:
+            raise PermissionDeniedError("Нет доступа к тестовым сценариям пользователя")
         return await self.tests.get_by_user_id(user_id)
 
 
@@ -44,12 +48,14 @@ class GetTestUseCase:
     def __init__(self, tests: ITestsRepository):
         self.tests = tests
 
-    async def execute(self, test_id: str) -> SavedTest | None:
+    async def execute(self, test_id: str, requester_id: int, is_admin: bool = False) -> SavedTest | None:
         """
         Возвращает сохраненный тест по идентификатору.
 
         Args:
             test_id: Строковый идентификатор теста.
+            requester_id: Идентификатор пользователя, выполняющего операцию.
+            is_admin: Признак административного доступа.
 
         Returns:
             Найденный сохраненный тест.
@@ -57,6 +63,8 @@ class GetTestUseCase:
         test = await self.tests.get(test_id)
         if not test:
             raise NotFoundError("Test not found")
+        if not is_admin and test.user_id != requester_id:
+            raise PermissionDeniedError("Нет доступа к тестовому сценарию")
         return test
 
 
@@ -64,7 +72,7 @@ class UpdateTestUseCase:
     def __init__(self, tests: ITestsRepository):
         self.tests = tests
 
-    async def execute(self, user_id: int, test_id: str, test: dict[str, Any]) -> SavedTest:
+    async def execute(self, user_id: int, test_id: str, test: dict[str, Any], is_admin: bool = False) -> SavedTest:
         """
         Обновляет структуру сохраненного теста.
 
@@ -72,6 +80,7 @@ class UpdateTestUseCase:
             user_id: Идентификатор владельца теста.
             test_id: Строковый идентификатор теста.
             test: Новое тело e2e-теста.
+            is_admin: Признак административного доступа.
 
         Returns:
             Обновленный сохраненный тест.
@@ -86,7 +95,7 @@ class UpdateTestUseCase:
             test_name=saved_test.test_name,
             test=saved_test.test,
         )
-        if not test_entity.belongs_to(user_id):
+        if not is_admin and not test_entity.belongs_to(user_id):
             raise PermissionDeniedError("Нет доступа к тестовому сценарию")
 
         updated_test = await self.tests.update(test_id, test)
@@ -99,17 +108,25 @@ class RenameTestUseCase:
     def __init__(self, tests: ITestsRepository):
         self.tests = tests
 
-    async def execute(self, test_id: str, test_name: str) -> SavedTest:
+    async def execute(self, test_id: str, test_name: str, requester_id: int, is_admin: bool = False) -> SavedTest:
         """
         Переименовывает сохраненный тест.
 
         Args:
             test_id: Строковый идентификатор теста.
             test_name: Новое название теста.
+            requester_id: Идентификатор пользователя, выполняющего операцию.
+            is_admin: Признак административного доступа.
 
         Returns:
             Сохраненный тест с обновленным названием.
         """
+        saved_test = await self.tests.get(test_id)
+        if not saved_test:
+            raise NotFoundError("Test not found")
+        if not is_admin and saved_test.user_id != requester_id:
+            raise PermissionDeniedError("Нет доступа к тестовому сценарию")
+
         renamed_test = await self.tests.rename(test_id, test_name)
         if not renamed_test:
             raise NotFoundError("Test not found")
@@ -120,16 +137,24 @@ class DeleteTestUseCase:
     def __init__(self, tests: ITestsRepository):
         self.tests = tests
 
-    async def execute(self, test_id: str) -> SavedTest | None:
+    async def execute(self, test_id: str, requester_id: int, is_admin: bool = False) -> SavedTest | None:
         """
         Удаляет сохраненный тест по идентификатору.
 
         Args:
             test_id: Строковый идентификатор теста.
+            requester_id: Идентификатор пользователя, выполняющего операцию.
+            is_admin: Признак административного доступа.
 
         Returns:
             Удаленный сохраненный тест.
         """
+        saved_test = await self.tests.get(test_id)
+        if not saved_test:
+            raise NotFoundError("Test not found")
+        if not is_admin and saved_test.user_id != requester_id:
+            raise PermissionDeniedError("Нет доступа к тестовому сценарию")
+
         deleted_test = await self.tests.delete(test_id)
         if not deleted_test:
             raise NotFoundError("Test not found")

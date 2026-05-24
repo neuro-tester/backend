@@ -4,6 +4,14 @@ from src.infrastructure.neuro_clients.result_checker.result_checker import Resul
 from src.application.use_cases.auth import LoginUserUseCase, RefreshTokenUseCase, RegisterUserUseCase
 from src.application.use_cases.execute_test import ExecuteE2ETestUseCase
 from src.application.use_cases.generate_test import GenerateE2ETestUseCase
+from src.application.use_cases.manage_access_requests import (
+    CreateAccessRequestUseCase,
+    GetAccessRequestUseCase,
+    GetAccessRequestsUseCase,
+    UpdateAccessRequestAdminCommentUseCase,
+    UpdateAccessRequestStatusUseCase,
+    UpdateAccessRequestUseCase,
+)
 from src.application.use_cases.manage_files import DeleteUserFileUseCase, GetUserFilesUseCase, UploadUserFileUseCase
 from src.application.use_cases.manage_tests import (
     DeleteTestUseCase,
@@ -30,6 +38,7 @@ from src.infrastructure.neuro_clients.json_agent.json_agent import JsonAgentClie
 from src.infrastructure.neuro_clients.llm_file_storage import GigaChatFileStorage
 from src.infrastructure.neuro_clients.promt_agent.prompt_agent import PromptAgentClient
 from src.infrastructure.neuro_clients.scenario_agent.scenario_agent import ScenarioAgentClient
+from src.infrastructure.repositories.access_requests_repository import AccessRequestsRepository
 from src.infrastructure.repositories.auth_repository import AuthRepository
 from src.infrastructure.repositories.files_repository import FilesRepository
 from src.infrastructure.repositories.s3_repository import S3Repository
@@ -64,6 +73,30 @@ async def get_update_user_use_case() -> UpdateUserUseCase:
 
 async def get_delete_user_use_case() -> DeleteUserUseCase:
     return DeleteUserUseCase(UsersRepository())
+
+
+async def get_create_access_request_use_case() -> CreateAccessRequestUseCase:
+    return CreateAccessRequestUseCase(AccessRequestsRepository())
+
+
+async def get_access_requests_use_case() -> GetAccessRequestsUseCase:
+    return GetAccessRequestsUseCase(AccessRequestsRepository())
+
+
+async def get_access_request_use_case() -> GetAccessRequestUseCase:
+    return GetAccessRequestUseCase(AccessRequestsRepository())
+
+
+async def get_update_access_request_use_case() -> UpdateAccessRequestUseCase:
+    return UpdateAccessRequestUseCase(AccessRequestsRepository())
+
+
+async def get_update_access_request_status_use_case() -> UpdateAccessRequestStatusUseCase:
+    return UpdateAccessRequestStatusUseCase(AccessRequestsRepository())
+
+
+async def get_update_access_request_admin_comment_use_case() -> UpdateAccessRequestAdminCommentUseCase:
+    return UpdateAccessRequestAdminCommentUseCase(AccessRequestsRepository())
 
 
 async def get_user_files_use_case() -> GetUserFilesUseCase:

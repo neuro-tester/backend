@@ -23,6 +23,18 @@ class UserFilesRepository(IUserFilesRepository):
         """
         return await self.files_repository.get_by_user_id(user_id)
 
+    async def get_by_filename(self, filename: str) -> StoredFile | None:
+        """
+        Возвращает метаданные файла по имени или ключу.
+
+        Args:
+            filename: Имя или ключ файла.
+
+        Returns:
+            Метаданные файла или None, если запись не найдена.
+        """
+        return await self.files_repository.get_by_filename(filename)
+
     async def get_raws_by_user_id(self, user_id: int) -> list[bytes]:
         """
         Загружает бинарное содержимое всех файлов пользователя из S3.

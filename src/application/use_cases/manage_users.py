@@ -63,6 +63,7 @@ class UpdateUserUseCase:
                 username=command.username,
                 email=command.email,
                 hashed_password=hashed_password,
+                role=command.role,
             ),
         )
         if not user:

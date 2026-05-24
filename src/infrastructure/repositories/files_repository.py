@@ -1,4 +1,4 @@
-from sqlalchemy import insert, select, delete
+from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.application.dto.files import StoredFile
@@ -95,6 +95,40 @@ class FilesRepository:
             Список DTO с метаданными файлов пользователя.
         """
         return await FilesRepository.get_files_by_user(user_id)
+
+    @staticmethod
+    @database_manager
+    async def get_file_by_filename(filename: str, session: AsyncSession) -> StoredFile | None:
+        """
+        Возвращает метаданные файла по имени или ключу.
+
+        Args:
+            filename: Имя или ключ файла.
+            session: Асинхронная сессия PostgreSQL.
+
+        Returns:
+            Метаданные файла или None, если запись не найдена.
+        """
+        result = await session.execute(
+            select(Files)
+            .where(Files.filename == filename)
+        )
+        if file := result.scalar_one_or_none():
+            return FilesRepository._to_stored_file(file)
+        return None
+
+    @staticmethod
+    async def get_by_filename(filename: str) -> StoredFile | None:
+        """
+        Возвращает метаданные файла по имени или ключу.
+
+        Args:
+            filename: Имя или ключ файла.
+
+        Returns:
+            Метаданные файла или None, если запись не найдена.
+        """
+        return await FilesRepository.get_file_by_filename(filename)
 
     @staticmethod
     async def save(user_id: int, filename: str, file_url: str, giga_file_id: str) -> StoredFile | None:

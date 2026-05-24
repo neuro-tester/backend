@@ -57,7 +57,7 @@ class LoginUserUseCase:
         if not await self.auth_repository.verify(command.password, user.hashed_password):
             raise PermissionDeniedError("Not authenticated")
 
-        payload = {"sub": str(user.id)}
+        payload = {"sub": str(user.id), "role": user.role}
         access_token = await self.auth_repository.create_access_token(payload)
         refresh_token = await self.auth_repository.create_refresh_token(payload)
         return LoginResult(tokens=TokenPair(access_token=access_token, refresh_token=refresh_token))
@@ -98,5 +98,5 @@ class RefreshTokenUseCase:
         if not user:
             raise PermissionDeniedError("Пользователь не найден")
 
-        access_token = await self.auth_repository.create_access_token({"sub": str(user.id)})
+        access_token = await self.auth_repository.create_access_token({"sub": str(user.id), "role": user.role})
         return LoginResult(tokens=TokenPair(access_token=access_token, refresh_token=refresh_token))

@@ -1,3 +1,12 @@
+from src.application.dto.access_requests import (
+    AccessRequestCreateData,
+    AccessRequestData,
+    AccessRequestUpdateData,
+    CreateAccessRequestCommand,
+    UpdateAccessRequestAdminCommentCommand,
+    UpdateAccessRequestCommand,
+    UpdateAccessRequestStatusCommand,
+)
 from src.application.dto.auth import LoginCommand, LoginResult, RegisterUserCommand, TokenPair
 from src.application.dto.files import StoredFile, UploadFileCommand, UserFiles
 from src.application.dto.generation import GenerateE2ETestCommand, GeneratedTest
@@ -13,6 +22,10 @@ from src.application.dto.users import (
 )
 
 __all__ = [
+    "AccessRequestCreateData",
+    "AccessRequestData",
+    "AccessRequestUpdateData",
+    "CreateAccessRequestCommand",
     "CreateUserCommand",
     "CreateTestData",
     "ExecuteTestCommand",
@@ -30,6 +43,9 @@ __all__ = [
     "StoredFile",
     "Step",
     "TokenPair",
+    "UpdateAccessRequestAdminCommentCommand",
+    "UpdateAccessRequestCommand",
+    "UpdateAccessRequestStatusCommand",
     "UpdateUserCommand",
     "UploadFileCommand",
     "UserCreateData",
