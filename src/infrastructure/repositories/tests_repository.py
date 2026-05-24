@@ -24,6 +24,7 @@ class TestsRepository(ITestsRepository):
             test_name=document["test_name"],
             test=document["test"],
             user_id=document.get("user_id"),
+            execution_results=document.get("execution_results"),
         )
 
     @staticmethod

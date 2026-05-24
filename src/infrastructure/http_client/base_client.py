@@ -52,7 +52,7 @@ class HTTPClient:
                 request_args["files"] = files
 
             response = await self.client.request(**request_args)
-            return response.json()
+            return response
         except httpx.RequestError as exc:
             print(f"Ошибка при запросе {exc.request.url!r}: {exc}")
             raise exc
@@ -65,32 +65,32 @@ class HTTPClient:
         """Выполняет GET-запрос к целевому API."""
         response = await self.request("GET", endpoint, params=params, json_payload=json_payload, files=files,
                                       headers=headers, cookies=cookies)
-        return response.json()
+        return response
 
     async def post(self, endpoint: str, *, params=None, json_payload: dict | BaseModel = None, files=None,
                    headers: dict | Headers = None, cookies: dict = None):
         """Выполняет POST-запрос к целевому API."""
         response = await self.request("POST", endpoint, params=params, json_payload=json_payload, files=files,
                                       headers=headers, cookies=cookies)
-        return response.json()
+        return response
 
     async def put(self, endpoint: str, *, params=None, json_payload: dict | BaseModel = None, files=None,
                   headers: dict | Headers = None, cookies: dict = None):
         """Выполняет PUT-запрос к целевому API."""
         response = await self.request("PUT", endpoint, params=params, json_payload=json_payload, files=files,
                                       headers=headers, cookies=cookies)
-        return response.json()
+        return response
 
     async def patch(self, endpoint: str, *, params=None, json_payload: dict | BaseModel = None, files=None,
                     headers: dict | Headers = None, cookies: dict = None):
         """Выполняет PATCH-запрос к целевому API."""
         response = await self.request("PATCH", endpoint, params=params, json_payload=json_payload, files=files,
                                       headers=headers, cookies=cookies)
-        return response.json()
+        return response
 
     async def delete(self, endpoint: str, *, params=None, json_payload: dict | BaseModel = None, files=None,
                      headers: dict | Headers = None, cookies: dict = None):
         """Удаляет ресурс и возвращает удаленные данные."""
         response = await self.request("DELETE", endpoint, params=params, json_payload=json_payload, files=files,
                                       headers=headers, cookies=cookies)
-        return response.json()
+        return response

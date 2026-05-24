@@ -22,7 +22,7 @@
 {
   "step_order": 3,
   "endpoint_name": "Добавление товара в корзину",
-  "path": "/cart/{cart_id}/items",
+  "path": "/cart/{{cart_id}}/items",
   "input_data": {
     "cart_id": "{{cart_id}}",
     "product_id": "{{product_id}}"
@@ -44,22 +44,22 @@
 А ты генерируешь: step_order=1 purpose='Создать нового пользователя' endpoint_name='Создание пользователя' method='POST' path='/user' input_data_description='Передаются валидные данные нового пользователя: имя, фамилия, email и пароль' expected_result_description='Система должна успешно создать пользователя и вернуть его идентификатор' request=RequestBlock(path='/user', query_params={}, headers={}, body={'firstName': 'Тест', 'lastName': 'Пользователь', 'email': 'test.user@example.com', 'password': 'TestPassword123!'}) extract_to_shared_data={'user_name': 'ТестовыйПользователь'}
 
 ❌ Плохо: "body": {
-  "name": "{корректное имя продукта}",
-  "price": "{корректная цена продукта}",
-  "categoryId": "{идентификатор категории продукта}"
+  "name": "{{корректное имя продукта}}",
+  "price": "{{корректная цена продукта}}",
+  "categoryId": "{{идентификатор категории продукта}}"
 }
 
 ✅ Хорошо: "body": {
   "name": "Товар 1",
   "price": "435",
-  "categoryId": "{category_Id}"
+  "categoryId": "{{category_Id}}"
 }
 
-❌ Плохо: когда сценарист присылает: 'shared_data': {'user_name': '{user_name}', 'new_first_name': 'НовыйТест', 'new_last_name': 'НовыйПользователь', 'new_email': 'updated.test.user@example.com', 'new_password': 'UpdatedTestPassword123!'}}
+❌ Плохо: когда сценарист присылает: 'shared_data': {'user_name': '{{user_name}}', 'new_first_name': 'НовыйТест', 'new_last_name': 'НовыйПользователь', 'new_email': 'updated.test.user@example.com', 'new_password': 'UpdatedTestPassword123!'}}
 А ты отвечаешь: step_order=1 purpose='Обновить информацию о существующем пользователе' endpoint_name='Обновление пользователя' method='PUT' path='/user/{user_name}' input_data_description='Передаются обновленные данные пользователя: новое имя, новая фамилия, новый email и новый пароль' expected_result_description='Система должна успешно обновить пользователя и вернуть его измененные данные' request=RequestBlock(path='/user/{user_name}', query_params={}, headers={}, body={'firstName': '{new_first_name}', 'lastName': '{new_last_name}', 'email': '{new_email}', 'password': '{new_password}'}) extract_to_shared_data={}
 
-✅ Хорошо: когда сценарист присылает: 'shared_data': {'user_name': '{user_name}', 'new_first_name': 'НовыйТест', 'new_last_name': 'НовыйПользователь', 'new_email': 'updated.test.user@example.com', 'new_password': 'UpdatedTestPassword123!'}}
-А ты отвечаешь: step_order=1 purpose='Обновить информацию о существующем пользователе' endpoint_name='Обновление пользователя' method='PUT' path='/user/{user_name}' input_data_description='Передаются обновленные данные пользователя: новое имя, новая фамилия, новый email и новый пароль' expected_result_description='Система должна успешно обновить пользователя и вернуть его измененные данные' request=RequestBlock(path='/user/{user_name}', query_params={}, headers={}, body={'firstName': 'НовыйТест', 'lastName': 'НовыйПользователь', 'email': 'updated.test.user@example.com', 'password': 'UpdatedTestPassword123!'}) extract_to_shared_data={}
+✅ Хорошо: когда сценарист присылает: 'shared_data': {'user_name': '{{user_name}}', 'new_first_name': 'НовыйТест', 'new_last_name': 'НовыйПользователь', 'new_email': 'updated.test.user@example.com', 'new_password': 'UpdatedTestPassword123!'}}
+А ты отвечаешь: step_order=1 purpose='Обновить информацию о существующем пользователе' endpoint_name='Обновление пользователя' method='PUT' path='/user/{{user_name}}' input_data_description='Передаются обновленные данные пользователя: новое имя, новая фамилия, новый email и новый пароль' expected_result_description='Система должна успешно обновить пользователя и вернуть его измененные данные' request=RequestBlock(path='/user/{user_name}', query_params={}, headers={}, body={'firstName': 'НовыйТест', 'lastName': 'НовыйПользователь', 'email': 'updated.test.user@example.com', 'password': 'UpdatedTestPassword123!'}) extract_to_shared_data={}
 
 Важное правило:
 поле shared_data тебе передает конкретные значения для переменных. Ты данные так и пишешь, как в shared_data.

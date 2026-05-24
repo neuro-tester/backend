@@ -8,6 +8,7 @@ class ExecuteTestCommand:
     test_id: str
     base_url: str
     is_admin: bool = False
+    auth_token: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
