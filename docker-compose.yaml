@@ -6,13 +6,13 @@ services:
       - "8000:8000"
     environment:
       AGENT_LLM_PROVIDER: ${AGENT_LLM_PROVIDER:-gigachat}
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
-      OLLAMA_AGENT_MODEL: ${OLLAMA_AGENT_MODEL:-qwen2.5:7b}
+      # OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      # OLLAMA_AGENT_MODEL: ${OLLAMA_AGENT_MODEL:-qwen2.5:7b}
     extra_hosts:
       - "host.docker.internal:host-gateway"
-#    depends_on:
-#      ollama-pull:
-#        condition: service_completed_successfully
+    # depends_on:
+      # ollama-pull:
+      #   condition: service_completed_successfully
     networks:
       - internal
     restart: unless-stopped

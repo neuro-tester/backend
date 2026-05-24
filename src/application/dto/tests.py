@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Optional
 
 
 @dataclass(frozen=True, slots=True)
@@ -16,6 +16,7 @@ class SavedTest:
     test_name: str
     test: dict[str, Any]
     user_id: int | None = None
+    execution_results: Optional[dict] = None 
 
 
 @dataclass(frozen=True, slots=True)

@@ -33,8 +33,10 @@ class ExecuteE2ETestUseCase:
         if not command.is_admin and not test_entity.belongs_to(command.user_id):
             raise PermissionDeniedError("Нет доступа к тестовому сценарию")
 
-        result = await self.executor.run(command.base_url, saved_test.test)
-        updated_test = await self.tests.update(command.test_id, result)
+        execution_result = await self.executor.run(command.base_url, saved_test.test)
+        await self.tests.update_execution_result(command.test_id, execution_result)
+
+        updated_test = await self.tests.get(command.test_id)
         if not updated_test:
             raise NotFoundError("Test not found")
         return updated_test
