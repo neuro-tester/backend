@@ -1,4 +1,4 @@
-from src.application.common.exceptions import NotFoundError
+from src.application.common.exceptions import NotFoundError, PermissionDeniedError
 from src.application.dto.files import StoredFile, UploadFileCommand, UserFiles
 from src.application.interfaces.repositories import IUserFilesRepository
 from src.application.interfaces.storage import IGigaChatFileStorage, IS3Repository
@@ -55,16 +55,24 @@ class DeleteUserFileUseCase:
         self.files = files
         self.file_storage = file_storage
 
-    async def execute(self, file_key: str) -> StoredFile | None:
+    async def execute(self, user_id: int, file_key: str, is_admin: bool = False) -> StoredFile | None:
         """
         Удаляет файл из объектного хранилища и очищает его метаданные.
 
         Args:
+            user_id: Идентификатор пользователя, выполняющего операцию.
             file_key: Ключ файла в хранилище.
+            is_admin: Признак административного доступа.
 
         Returns:
             Метаданные удаленного файла.
         """
+        file = await self.files.get_by_filename(file_key)
+        if not file:
+            raise NotFoundError("File not found")
+        if not is_admin and file.user_id != user_id:
+            raise PermissionDeniedError("Нет доступа к файлу")
+
         await self.file_storage.delete(file_key)
         deleted_file = await self.files.delete(file_key)
         if not deleted_file:

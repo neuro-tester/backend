@@ -6,7 +6,7 @@ from src.presentation.api.dependencies.agents import (
     get_scenario_agent,
 )
 from src.presentation.api.dependencies.repositories import get_user_files_repository
-from src.presentation.api.dependencies.security import get_current_user
+from src.presentation.api.dependencies.security import get_current_admin, get_current_user
 from src.presentation.api.dependencies.services import (
     get_auth_service,
     get_tests_service,
@@ -14,6 +14,9 @@ from src.presentation.api.dependencies.services import (
 )
 from src.presentation.api.dependencies.test_executor import get_test_executor
 from src.presentation.api.dependencies.use_cases import (
+    get_access_request_use_case,
+    get_access_requests_use_case,
+    get_create_access_request_use_case,
     get_delete_test_use_case,
     get_delete_user_file_use_case,
     get_delete_user_use_case,
@@ -24,6 +27,9 @@ from src.presentation.api.dependencies.use_cases import (
     get_register_user_use_case,
     get_rename_test_use_case,
     get_test_use_case,
+    get_update_access_request_admin_comment_use_case,
+    get_update_access_request_status_use_case,
+    get_update_access_request_use_case,
     get_update_test_use_case,
     get_update_user_use_case,
     get_upload_user_file_use_case,
@@ -35,8 +41,12 @@ from src.presentation.api.dependencies.use_cases import (
 
 __all__ = [
     "get_auth_service",
+    "get_access_request_use_case",
+    "get_access_requests_use_case",
     "get_correctness_checker_agent",
+    "get_create_access_request_use_case",
     "get_current_user",
+    "get_current_admin",
     "get_delete_test_use_case",
     "get_delete_user_file_use_case",
     "get_delete_user_use_case",
@@ -53,6 +63,9 @@ __all__ = [
     "get_test_executor",
     "get_test_use_case",
     "get_tests_service",
+    "get_update_access_request_admin_comment_use_case",
+    "get_update_access_request_status_use_case",
+    "get_update_access_request_use_case",
     "get_update_test_use_case",
     "get_update_user_use_case",
     "get_upload_user_file_use_case",

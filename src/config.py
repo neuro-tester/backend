@@ -30,5 +30,7 @@ class Config(Settings):
     OLLAMA_BASE_URL: str = Field(default="http://ollama:11434")
     OLLAMA_AGENT_MODEL: str = Field(default="qwen2.5:7b")
 
+    BOT_TOKEN: str = Field(default="unset")
+
 
 config = Config()

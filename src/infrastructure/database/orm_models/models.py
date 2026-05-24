@@ -1,6 +1,6 @@
 import time
 
-from sqlalchemy import Column, Integer, String, ForeignKey, BigInteger
+from sqlalchemy import BigInteger, Column, ForeignKey, Integer, String, Text
 
 from src.infrastructure.database.pg_connection import Base
 
@@ -11,6 +11,7 @@ class Users(Base):
     username = Column(String, nullable=False)
     email = Column(String, nullable=False, unique=True)
     hashed_password = Column(String, nullable=False)
+    role = Column(String, nullable=False, default="user")
     created_at = Column(BigInteger, default=int(time.time()), nullable=False)
     updated_at = Column(BigInteger, default=int(time.time()), onupdate=int(time.time()), nullable=False)
 
@@ -32,3 +33,18 @@ class Tests(Base):
     mongo_id = Column(String, nullable=False)
     test_type = Column(String, nullable=False)
     created_at = Column(BigInteger, default=int(time.time()), nullable=False)
+
+
+class AccessRequests(Base):
+    __tablename__ = "access_requests"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(String, nullable=False)
+    company = Column(String, nullable=True)
+    email = Column(String, nullable=False)
+    phone = Column(String, nullable=False)
+    format = Column(String, nullable=False)
+    comment = Column(Text, nullable=True)
+    status = Column(String, nullable=False, default="Новая")
+    admin_comment = Column(Text, nullable=True)
+    created_at = Column(BigInteger, default=lambda: int(time.time()), nullable=False)
+    updated_at = Column(BigInteger, default=lambda: int(time.time()), onupdate=lambda: int(time.time()), nullable=False)

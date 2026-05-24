@@ -30,7 +30,7 @@ class ExecuteE2ETestUseCase:
             test_name=saved_test.test_name,
             test=saved_test.test,
         )
-        if not test_entity.belongs_to(command.user_id):
+        if not command.is_admin and not test_entity.belongs_to(command.user_id):
             raise PermissionDeniedError("Нет доступа к тестовому сценарию")
 
         result = await self.executor.run(command.base_url, saved_test.test)

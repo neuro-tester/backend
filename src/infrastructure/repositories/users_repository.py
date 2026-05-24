@@ -25,6 +25,7 @@ class UsersRepository(IUsersRepository):
             id=user.id,
             email=user.email,
             username=user.username,
+            role=user.role or "user",
             created_at=user.created_at,
             updated_at=user.updated_at,
         )
@@ -45,6 +46,7 @@ class UsersRepository(IUsersRepository):
             email=user.email,
             username=user.username,
             hashed_password=user.hashed_password,
+            role=user.role or "user",
             created_at=user.created_at,
             updated_at=user.updated_at,
         )
@@ -66,6 +68,7 @@ class UsersRepository(IUsersRepository):
                 Users.id.label('id'),
                 Users.email.label('email'),
                 Users.username.label('username'),
+                Users.role.label('role'),
                 Users.created_at.label('created_at'),
                 Users.updated_at.label('updated_at'),
             )
@@ -91,6 +94,7 @@ class UsersRepository(IUsersRepository):
                 Users.id.label('id'),
                 Users.email.label('email'),
                 Users.username.label('username'),
+                Users.role.label('role'),
                 Users.created_at.label('created_at'),
                 Users.updated_at.label('updated_at'),
             )
@@ -177,6 +181,7 @@ class UsersRepository(IUsersRepository):
                     Users.id.label('id'),
                     Users.email.label('email'),
                     Users.username.label('username'),
+                    Users.role.label('role'),
                     Users.created_at.label('created_at'),
                     Users.updated_at.label('updated_at'),
                 )

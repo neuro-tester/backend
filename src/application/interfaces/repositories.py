@@ -1,9 +1,58 @@
 from abc import ABC, abstractmethod
 from typing import Any
 
+from src.application.dto.access_requests import AccessRequestCreateData, AccessRequestData, AccessRequestUpdateData
 from src.application.dto.files import StoredFile
 from src.application.dto.tests import CreateTestData, SavedTest
 from src.application.dto.users import UserCreateData, UserCredentials, UserData, UserUpdateData
+
+
+class IAccessRequestsRepository(ABC):
+    @abstractmethod
+    async def create(self, request: AccessRequestCreateData) -> AccessRequestData:
+        """
+        Создает заявку на покупку доступа к системе.
+
+        Args:
+            request: Данные формы обратной связи.
+
+        Returns:
+            Созданная заявка.
+        """
+
+    @abstractmethod
+    async def get_all(self) -> list[AccessRequestData]:
+        """
+        Возвращает все заявки на доступ.
+
+        Returns:
+            Список заявок.
+        """
+
+    @abstractmethod
+    async def get_by_id(self, request_id: int) -> AccessRequestData | None:
+        """
+        Возвращает заявку по идентификатору.
+
+        Args:
+            request_id: Идентификатор заявки.
+
+        Returns:
+            Данные заявки или None, если запись не найдена.
+        """
+
+    @abstractmethod
+    async def update(self, request_id: int, request: AccessRequestUpdateData) -> AccessRequestData | None:
+        """
+        Обновляет заявку на доступ.
+
+        Args:
+            request_id: Идентификатор заявки.
+            request: Набор обновляемых полей.
+
+        Returns:
+            Актуальная заявка или None, если запись не найдена.
+        """
 
 
 class IUsersRepository(ABC):
@@ -89,6 +138,18 @@ class IUserFilesRepository(ABC):
 
         Returns:
             Список DTO с метаданными файлов пользователя.
+        """
+
+    @abstractmethod
+    async def get_by_filename(self, filename: str) -> StoredFile | None:
+        """
+        Возвращает файл по имени или ключу.
+
+        Args:
+            filename: Имя или ключ файла.
+
+        Returns:
+            Метаданные файла или None, если запись не найдена.
         """
 
     @abstractmethod

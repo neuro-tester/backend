@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from src.presentation.api.routes.access_requests_routes import router as access_requests_router
 from src.presentation.api.routes.auth_routes import router as auth_router
 from src.presentation.api.routes.executor_routes import router as executor_router
 from src.presentation.api.routes.files_routes import router as files_router
@@ -10,6 +11,7 @@ from src.presentation.api.routes.users_routes import router as users_router
 
 base_router = APIRouter()
 
+base_router.include_router(access_requests_router.get_router())
 base_router.include_router(auth_router.get_router())
 base_router.include_router(users_router.get_router())
 base_router.include_router(files_router.get_router())

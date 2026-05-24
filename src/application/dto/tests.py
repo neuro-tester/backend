@@ -7,6 +7,7 @@ class ExecuteTestCommand:
     user_id: int
     test_id: str
     base_url: str
+    is_admin: bool = False
 
 
 @dataclass(frozen=True, slots=True)
