@@ -3,6 +3,8 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from pydantic import json
+
 from src.application.dto.neuro import JSONAgentStructured, Scenario, Step
 from src.application.interfaces.test_executor import ITestExecutor
 from src.infrastructure.http_client.base_client import HTTPClient
@@ -127,23 +129,49 @@ def get_by_path(data: Any, path: str) -> Any:
     return current
 
 
+# def response_to_dict(answer: Any) -> dict[str, Any]:
+#     """
+#     Приводит ответ клиента к словарю.
+#     Поддерживает dict, pydantic model и обычные объекты с __dict__.
+#     """
+#     if answer is None:
+#         return {}
+
+#     if isinstance(answer, dict):
+#         return answer
+
+#     if hasattr(answer, "model_dump"):
+#         return answer.model_dump()
+
+#     if hasattr(answer, "dict") and callable(answer.dict):
+#         return answer.dict()
+
+#     if hasattr(answer, "__dict__"):
+#         return vars(answer)
+
+#     raise TypeError(f"Неподдерживаемый тип ответа: {type(answer).__name__}")
+
 def response_to_dict(answer: Any) -> dict[str, Any]:
-    """
-    Приводит ответ клиента к словарю.
-    Поддерживает dict, pydantic model и обычные объекты с __dict__.
-    """
     if answer is None:
         return {}
-
     if isinstance(answer, dict):
         return answer
 
+    if isinstance(answer, httpx.Response):
+        content_type = answer.headers.get("content-type", "")
+        if "application/json" in content_type:
+            try:
+                return answer.json()
+            except json.JSONDecodeError:
+                logger.warning("Не удалось распарсить JSON, возвращаем пустой словарь")
+                return {}
+        else:
+            return {"_raw_body": answer.text}
+    
     if hasattr(answer, "model_dump"):
         return answer.model_dump()
-
     if hasattr(answer, "dict") and callable(answer.dict):
         return answer.dict()
-
     if hasattr(answer, "__dict__"):
         return vars(answer)
 
