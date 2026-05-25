@@ -4,8 +4,10 @@ from fastapi import HTTPException, status
 
 from src.application.dto.auth import LoginCommand, LoginResult, RegisterUserCommand, TokenPair
 from src.application.dto.users import UserCreateData
+from src.application.dto.workspaces import WorkspaceCreateData
 from src.infrastructure.repositories.auth_repository import AuthRepository
 from src.infrastructure.repositories.users_repository import UsersRepository
+from src.infrastructure.repositories.workspaces_repository import WorkspacesRepository
 
 
 class AuthService:
@@ -15,9 +17,11 @@ class AuthService:
             self,
             auth_repository: AuthRepository,
             users_repository: UsersRepository,
+            workspaces_repository: WorkspacesRepository,
     ):
         self.auth_repository = auth_repository
         self.users_repository = users_repository
+        self.workspaces_repository = workspaces_repository
 
     async def register(self, command: RegisterUserCommand) -> int:
         """
@@ -36,7 +40,9 @@ class AuthService:
                 username=command.username,
                 hashed_password=hashed_password
             )
-            return await self.users_repository.create(user_insert)
+            user_id = await self.users_repository.create(user_insert)
+            await self.workspaces_repository.create(WorkspaceCreateData(user_id=user_id))
+            return user_id
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Пользователь с таким email уже существует")
 
     async def login(self, command: LoginCommand) -> LoginResult:

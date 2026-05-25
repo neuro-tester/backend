@@ -1,9 +1,9 @@
 from fastapi import Depends
 
 from src.application.use_cases.manage_files import GetUserFilesUseCase
-from application.services_agents.json_agent import JsonAgentService
-from application.services_agents.promt_agent import PromptAgentService
-from application.services_agents.scenario_agent import ScenarioAgentService
+from src.application.services_agents.json_agent import JsonAgentService
+from src.application.services_agents.promt_agent import PromptAgentService
+from src.application.services_agents.scenario_agent import ScenarioAgentService
 from src.infrastructure.repositories.user_files_repository import UserFilesRepository
 from src.presentation.api.dependencies import (
     get_current_user,

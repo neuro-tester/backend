@@ -207,9 +207,9 @@ class TestExecutor(ITestExecutor):
         self.scenario_results: dict[str, dict[str, Any]] = {}
         self.default_headers: dict[str, str] = {} 
 
-    async def run_e2e(self, base_url: str, e2e_scenario: JSONAgentStructured, auth_headers: dict[str, str] | None = None):
+    async def run_e2e(self, base_url: str, e2e_scenario: JSONAgentStructured, headers: dict[str, str] | None = None):
         """Выполняет полный e2e-сценарий и возвращает результат выполнения."""
-        self.http_client = HTTPClient(base_url)
+        self.http_client = HTTPClient(base_url, headers=headers)
         self.scenario_results.clear()
         self.default_headers = auth_headers or {}
 
@@ -230,9 +230,9 @@ class TestExecutor(ITestExecutor):
         logger.info("Завершен сценарий")
         return JSONAgentStructured(scenarios=scenarios_results)
 
-    async def run(self, base_url: str, test: dict[str, Any], auth_headers: dict[str, str] | None = None) -> dict[str, Any]:
+    async def run(self, base_url: str, test: dict[str, Any], headers: dict[str, str] | None = None) -> dict[str, Any]:
         """Выполняет тест по application-порту executor."""
-        result = await self.run_e2e(base_url, JSONAgentStructured(**test), auth_headers=auth_headers)
+        result = await self.run_e2e(base_url, JSONAgentStructured(**test), headers=headers)
         return result.model_dump()
 
     # async def run_scenario(self, scenario: Scenario):

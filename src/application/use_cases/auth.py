@@ -3,14 +3,16 @@ from datetime import datetime, timedelta, timezone
 from src.application.common.exceptions import ApplicationError, PermissionDeniedError
 from src.application.dto.auth import LoginCommand, LoginResult, RegisterUserCommand, TokenPair
 from src.application.dto.users import UserCreateData
-from src.application.interfaces.repositories import IUsersRepository
+from src.application.dto.workspaces import WorkspaceCreateData
+from src.application.interfaces.repositories import IUsersRepository, IWorkspacesRepository
 from src.application.interfaces.security import IAuthRepository
 
 
 class RegisterUserUseCase:
-    def __init__(self, users: IUsersRepository, auth_repository: IAuthRepository):
+    def __init__(self, users: IUsersRepository, auth_repository: IAuthRepository, workspaces: IWorkspacesRepository):
         self.users = users
         self.auth_repository = auth_repository
+        self.workspaces = workspaces
 
     async def execute(self, command: RegisterUserCommand) -> int:
         """
@@ -26,13 +28,15 @@ class RegisterUserUseCase:
             raise ApplicationError("Пользователь с таким email уже существует")
 
         hashed_password = await self.auth_repository.hash(command.password)
-        return await self.users.create(
+        user_id = await self.users.create(
             UserCreateData(
                 username=command.username,
                 email=command.email,
                 hashed_password=hashed_password,
             )
         )
+        await self.workspaces.create(WorkspaceCreateData(user_id=user_id))
+        return user_id
 
 
 class LoginUserUseCase:

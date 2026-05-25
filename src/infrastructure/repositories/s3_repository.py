@@ -40,7 +40,7 @@ class S3Repository(IS3Repository):
             size: Размер файла в байтах, если известен.
 
         Returns:
-            Словарь с публичным URL, именем файла, MIME-типом и размером.
+            Словарь с внутренним URI, ключом файла, MIME-типом и размером.
         """
         # Определение ключа файла
         file_key = file_name
@@ -52,13 +52,9 @@ class S3Repository(IS3Repository):
             # Загружаем файл
             await s3_client.upload_fileobj(file, self.BUCKET_NAME, file_key)
 
-            # Генерация временной ссылки для доступа
-            # file_url = await self.generate_presigned_url(s3_client, file_key)
-
-            # Возвращаем метаданные
             return {
-                "strict_url": f"https://s3.twcstorage.ru/{self.BUCKET_NAME}/{file_key}",
-                "filename": file_name,
+                "strict_url": f"s3://{self.BUCKET_NAME}/{file_key}",
+                "file_key": file_key,
                 "content_type": content_type,
                 "size": size,
             }
@@ -71,7 +67,7 @@ class S3Repository(IS3Repository):
             size: int | None = None,
     ) -> str:
         """
-        Загружает файл через storage-порт и возвращает публичный URL.
+        Загружает файл через storage-порт и возвращает внутренний URI объекта.
 
         Args:
             filename: Ключ файла в бакете.
@@ -80,7 +76,7 @@ class S3Repository(IS3Repository):
             size: Размер файла в байтах, если известен.
 
         Returns:
-            Публичный URL загруженного файла.
+            Внутренний URI загруженного файла.
         """
         file_info = await self.upload_file(content, filename, content_type=content_type, size=size)
         return file_info["strict_url"]

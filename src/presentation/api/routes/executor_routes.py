@@ -1,6 +1,7 @@
 import logging
 
-from fastapi import Depends
+from fastapi import Depends, Query
+from fastapi_cache import FastAPICache
 
 from src.application.dto.tests import ExecuteTestCommand
 from src.application.use_cases.execute_test import ExecuteE2ETestUseCase
@@ -19,8 +20,7 @@ router = Router(
 @router.post("/start-sending/{test_id}", response_model=TestSchema)
 async def start_sending_requests(
         test_id: str,
-        base_url: str,
-        auth_token: str | None = None,
+        base_url: str | None = Query(default=None),
         current_user=Depends(get_current_user),
         use_case: ExecuteE2ETestUseCase = Depends(get_execute_e2e_test_use_case),
 ):
@@ -34,5 +34,6 @@ async def start_sending_requests(
             is_admin=current_user.is_admin(),
         )
     )
+    await FastAPICache.clear(namespace="tests")
     logger.info(f"UPDATED\n{updated}")
     return TestSchema.from_dto(updated)

@@ -5,6 +5,7 @@ from src.application.dto.access_requests import AccessRequestCreateData, AccessR
 from src.application.dto.files import StoredFile
 from src.application.dto.tests import CreateTestData, SavedTest
 from src.application.dto.users import UserCreateData, UserCredentials, UserData, UserUpdateData
+from src.application.dto.workspaces import WorkspaceCreateData, WorkspaceData, WorkspaceUpdateData
 
 
 class IAccessRequestsRepository(ABC):
@@ -141,25 +142,26 @@ class IUserFilesRepository(ABC):
         """
 
     @abstractmethod
-    async def get_by_filename(self, filename: str) -> StoredFile | None:
+    async def get_by_file_key(self, file_key: str) -> StoredFile | None:
         """
-        Возвращает файл по имени или ключу.
+        Возвращает файл по уникальному ключу.
 
         Args:
-            filename: Имя или ключ файла.
+            file_key: Уникальный ключ файла.
 
         Returns:
             Метаданные файла или None, если запись не найдена.
         """
 
     @abstractmethod
-    async def save(self, user_id: int, filename: str, file_url: str, giga_file_id: str) -> StoredFile:
+    async def save(self, user_id: int, filename: str, file_key: str, file_url: str, giga_file_id: str) -> StoredFile:
         """
         Сохраняет метаданные загруженного файла.
 
         Args:
             user_id: Идентификатор владельца файла.
-            filename: Имя или ключ файла.
+            filename: Исходное имя загруженного файла.
+            file_key: Уникальный ключ файла.
             file_url: URL файла в объектном хранилище.
             giga_file_id: Идентификатор файла в LLM-хранилище.
 
@@ -189,6 +191,45 @@ class IUserFilesRepository(ABC):
 
         Returns:
             Список байтовых представлений файлов пользователя.
+        """
+
+
+class IWorkspacesRepository(ABC):
+    @abstractmethod
+    async def create(self, workspace: WorkspaceCreateData) -> WorkspaceData:
+        """
+        Создает рабочее пространство пользователя.
+
+        Args:
+            workspace: Данные рабочего пространства.
+
+        Returns:
+            Созданное рабочее пространство.
+        """
+
+    @abstractmethod
+    async def get_by_user_id(self, user_id: int) -> WorkspaceData | None:
+        """
+        Возвращает рабочее пространство пользователя.
+
+        Args:
+            user_id: Идентификатор владельца.
+
+        Returns:
+            Рабочее пространство или None, если запись не найдена.
+        """
+
+    @abstractmethod
+    async def update(self, user_id: int, workspace: WorkspaceUpdateData) -> WorkspaceData | None:
+        """
+        Обновляет настройки рабочего пространства.
+
+        Args:
+            user_id: Идентификатор владельца.
+            workspace: Обновляемые поля.
+
+        Returns:
+            Актуальное рабочее пространство или None, если запись не найдена.
         """
 
 

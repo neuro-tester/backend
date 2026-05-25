@@ -1,9 +1,9 @@
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
 class Config(Settings):
@@ -24,13 +24,18 @@ class Config(Settings):
     APP_HOST: str = Field(default="0.0.0.0")
     APP_PORT: int = Field(default=8000)
 
+    REDIS_DSN: str = Field(default="redis://redis:6379")
+    RATE_LIMIT_REQUESTS: int = Field(default=120)
+    RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60)
+
     AGENT_LLM_PROVIDER: str = Field(default="gigachat")  # gigachat | ollama
     AGENT_LLM_TEMPERATURE: float = Field(default=0.7)
 
     OLLAMA_BASE_URL: str = Field(default="http://ollama:11434")
     OLLAMA_AGENT_MODEL: str = Field(default="qwen2.5:7b")
 
-    BOT_TOKEN: str = Field(default="unset")
+    TG_BOT_TOKEN: str = Field(default="unset")
+    TG_CHAT_ID: str = Field(default="unset")
 
 
 config = Config()
