@@ -12,7 +12,13 @@ from src.application.use_cases.manage_access_requests import (
     UpdateAccessRequestStatusUseCase,
     UpdateAccessRequestUseCase,
 )
-from src.application.use_cases.manage_files import DeleteUserFileUseCase, GetUserFilesUseCase, UploadUserFileUseCase
+from src.application.use_cases.manage_files import (
+    DeleteUserFileUseCase,
+    DownloadUserFileUseCase,
+    GetUserFileUseCase,
+    GetUserFilesUseCase,
+    UploadUserFileUseCase,
+)
 from src.application.use_cases.manage_tests import (
     DeleteTestUseCase,
     GetTestUseCase,
@@ -26,12 +32,14 @@ from src.application.use_cases.manage_users import (
     GetUsersUseCase,
     UpdateUserUseCase,
 )
-from application.services_agents.correct_checker import CorrectCheckerAgentService
-from application.services_agents.flow_control import FlowControlService
-from application.services_agents.json_agent import JsonAgentService
-from application.services_agents.promt_agent import PromptAgentService
-from application.services_agents.scenario_agent import ScenarioAgentService
+from src.application.use_cases.manage_workspaces import GetWorkspaceUseCase, UpdateWorkspaceUseCase
+from src.application.services_agents.correct_checker import CorrectCheckerAgentService
+from src.application.services_agents.flow_control import FlowControlService
+from src.application.services_agents.json_agent import JsonAgentService
+from src.application.services_agents.promt_agent import PromptAgentService
+from src.application.services_agents.scenario_agent import ScenarioAgentService
 from src.infrastructure.http_client.test_executor import TestExecutor
+from src.infrastructure.notifications import TelegramNotificationService
 from src.infrastructure.neuro_clients.correct_checker.correct_checker import CorrectCheckerAgent
 from src.infrastructure.neuro_clients.flow_control import FlowControl
 from src.infrastructure.neuro_clients.json_agent.json_agent import JsonAgentClient
@@ -45,10 +53,11 @@ from src.infrastructure.repositories.s3_repository import S3Repository
 from src.infrastructure.repositories.tests_repository import TestsRepository
 from src.infrastructure.repositories.user_files_repository import UserFilesRepository
 from src.infrastructure.repositories.users_repository import UsersRepository
+from src.infrastructure.repositories.workspaces_repository import WorkspacesRepository
 
 
 async def get_register_user_use_case() -> RegisterUserUseCase:
-    return RegisterUserUseCase(UsersRepository(), AuthRepository())
+    return RegisterUserUseCase(UsersRepository(), AuthRepository(), WorkspacesRepository())
 
 
 async def get_login_user_use_case() -> LoginUserUseCase:
@@ -75,8 +84,16 @@ async def get_delete_user_use_case() -> DeleteUserUseCase:
     return DeleteUserUseCase(UsersRepository())
 
 
+async def get_workspace_use_case() -> GetWorkspaceUseCase:
+    return GetWorkspaceUseCase(WorkspacesRepository())
+
+
+async def get_update_workspace_use_case() -> UpdateWorkspaceUseCase:
+    return UpdateWorkspaceUseCase(WorkspacesRepository())
+
+
 async def get_create_access_request_use_case() -> CreateAccessRequestUseCase:
-    return CreateAccessRequestUseCase(AccessRequestsRepository())
+    return CreateAccessRequestUseCase(AccessRequestsRepository(), TelegramNotificationService())
 
 
 async def get_access_requests_use_case() -> GetAccessRequestsUseCase:
@@ -101,6 +118,14 @@ async def get_update_access_request_admin_comment_use_case() -> UpdateAccessRequ
 
 async def get_user_files_use_case() -> GetUserFilesUseCase:
     return GetUserFilesUseCase(UserFilesRepository(FilesRepository(), S3Repository()))
+
+
+async def get_user_file_use_case() -> GetUserFileUseCase:
+    return GetUserFileUseCase(UserFilesRepository(FilesRepository(), S3Repository()))
+
+
+async def get_download_user_file_use_case() -> DownloadUserFileUseCase:
+    return DownloadUserFileUseCase(UserFilesRepository(FilesRepository(), S3Repository()), S3Repository())
 
 
 async def get_upload_user_file_use_case() -> UploadUserFileUseCase:
@@ -148,7 +173,7 @@ async def get_generate_e2e_test_use_case() -> GenerateE2ETestUseCase:
 
 
 async def get_execute_e2e_test_use_case() -> ExecuteE2ETestUseCase:
-    return ExecuteE2ETestUseCase(TestsRepository(), TestExecutor())
+    return ExecuteE2ETestUseCase(TestsRepository(), WorkspacesRepository(), TestExecutor())
 
 async def get_generate_and_validate_e2e_test_use_case() -> GenerateAndValidateE2ETestUseCase:
     return GenerateAndValidateE2ETestUseCase(

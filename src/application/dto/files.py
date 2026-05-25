@@ -16,9 +16,16 @@ class StoredFile:
     id: int
     user_id: int
     filename: str
+    file_key: str
     file_url: str
     giga_file_id: str
     created_at: int
+
+
+@dataclass(frozen=True, slots=True)
+class DownloadedFile:
+    file: StoredFile
+    content: bytes
 
 
 @dataclass(frozen=True, slots=True)

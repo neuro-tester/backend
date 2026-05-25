@@ -3,6 +3,7 @@ from typing import Any, Callable, Type, TypeVar, Sequence
 from functools import wraps
 
 from fastapi import APIRouter, params
+from starlette.responses import Response
 
 from src.presentation.schemas.api_schemas.response_schemas import ErrorResponse, SuccessResponse, BaseResponse
 
@@ -68,6 +69,8 @@ def wrap_success_response() -> Callable[[Callable[..., Awaitable[T]]], Callable[
         async def wrapper(*args, **kwargs) -> SuccessResponse[T]:
             """Оборачивает исходную функцию дополнительной инфраструктурной логикой."""
             result = await func(*args, **kwargs)
+            if isinstance(result, Response):
+                return result
             return SuccessResponse(success=True, data=result)
 
         return wrapper

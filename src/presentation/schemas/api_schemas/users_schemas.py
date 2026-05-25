@@ -69,6 +69,7 @@ class FileSchema(BaseModel):
     id: int
     user_id: int
     filename: str
+    file_key: str
     file_url: str
     giga_file_id: str
     created_at: int
@@ -80,6 +81,7 @@ class FileSchema(BaseModel):
             id=file.id,
             user_id=file.user_id,
             filename=file.filename,
+            file_key=file.file_key,
             file_url=file.file_url,
             giga_file_id=file.giga_file_id,
             created_at=file.created_at,

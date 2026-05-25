@@ -156,9 +156,9 @@ class TestExecutor(ITestExecutor):
         self.current_shared_data: dict[str, Any] = {}
         self.scenario_results: dict[str, dict[str, Any]] = {}
 
-    async def run_e2e(self, base_url: str, e2e_scenario: JSONAgentStructured):
+    async def run_e2e(self, base_url: str, e2e_scenario: JSONAgentStructured, headers: dict[str, str] | None = None):
         """Выполняет полный e2e-сценарий и возвращает результат выполнения."""
-        self.http_client = HTTPClient(base_url)
+        self.http_client = HTTPClient(base_url, headers=headers)
         self.scenario_results.clear()
 
         seen_names = set()
@@ -178,9 +178,9 @@ class TestExecutor(ITestExecutor):
         logger.info("Завершен сценарий")
         return JSONAgentStructured(scenarios=scenarios_results)
 
-    async def run(self, base_url: str, test: dict[str, Any]) -> dict[str, Any]:
+    async def run(self, base_url: str, test: dict[str, Any], headers: dict[str, str] | None = None) -> dict[str, Any]:
         """Выполняет тест по application-порту executor."""
-        result = await self.run_e2e(base_url, JSONAgentStructured(**test))
+        result = await self.run_e2e(base_url, JSONAgentStructured(**test), headers=headers)
         return result.model_dump()
 
     async def run_scenario(self, scenario: Scenario):

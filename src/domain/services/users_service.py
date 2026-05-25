@@ -1,4 +1,6 @@
 import logging
+import uuid
+from pathlib import PurePath
 
 from src.application.dto.files import UploadFileCommand, UserFiles
 from src.application.dto.users import UpdateUserCommand, UserUpdateData
@@ -74,7 +76,7 @@ class UsersService:
         raws_list = []
         files_list = await self.files_repository.get_files_by_user(user_id)
         for file in files_list:
-            file_key = file.filename
+            file_key = file.file_key
             logger.info(f"FOUND FILE_KEY: {file_key}")
             raws_list.append(await self.s3_repository.get_file(file_key))
         logger.info(f"FOUND RAWS: {raws_list}")
@@ -90,9 +92,10 @@ class UsersService:
         Returns:
             Метаданные сохраненного файла.
         """
+        file_key = self._create_file_key(command.filename)
         file_info = await self.s3_repository.upload_file(
             command.content,
-            command.filename,
+            file_key,
             content_type=command.content_type,
             size=command.size,
         )
@@ -102,9 +105,15 @@ class UsersService:
             allow_any_tool_choice_fallback=True
         )
         command.content.seek(0)
-        uploaded_file = model.upload_file(("spec.json", command.content))
+        uploaded_file = model.upload_file((command.filename, command.content))
         giga_file_id = uploaded_file.id_
-        return await self.files_repository.save_file(command.user_id, command.filename, file_info.get("strict_url"), giga_file_id)
+        return await self.files_repository.save_file(
+            command.user_id,
+            command.filename,
+            file_key,
+            file_info.get("strict_url"),
+            giga_file_id,
+        )
 
     async def delete_file(self, file_key: str):
         """
@@ -118,6 +127,11 @@ class UsersService:
         """
         await self.s3_repository.delete_file_from_s3(file_key)
         return await self.files_repository.delete_file(file_key)
+
+    @staticmethod
+    def _create_file_key(filename: str) -> str:
+        suffix = PurePath(filename).suffix
+        return f"{uuid.uuid4().hex}{suffix}"
 
     async def update(self, command: UpdateUserCommand):
         """

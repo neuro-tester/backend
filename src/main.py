@@ -17,6 +17,7 @@ app = (
     AppCreator()
     .register_routers()
     .register_cors_middleware()
+    .register_rate_limit_middleware()
     .register_error_handlers()
     .get_app()
 )

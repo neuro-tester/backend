@@ -4,9 +4,11 @@ from starlette.datastructures import Headers
 
 
 class HTTPClient:
-    def __init__(self, base_url: str):
+    def __init__(self, base_url: str, headers: dict | None = None):
+        self.headers = headers or {}
         self.client = httpx.AsyncClient(
             base_url=base_url,
+            headers=self.headers,
             follow_redirects=True,
             timeout=httpx.Timeout(connect=10.0, read=120.0, write=120.0, pool=30.0)
         )
@@ -24,7 +26,8 @@ class HTTPClient:
     ):
         """Выполняет HTTP-запрос к целевому API."""
         try:
-            proxy_headers = {str(k).lower(): v for k, v in dict(headers).items()}
+            proxy_headers = {str(k).lower(): v for k, v in dict(self.headers).items()}
+            proxy_headers.update({str(k).lower(): v for k, v in dict(headers or {}).items()})
             proxy_headers.pop("content-length", None)
             proxy_headers.pop("host", None)
             if files is not None:

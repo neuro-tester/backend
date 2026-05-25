@@ -1,6 +1,6 @@
 import time
 
-from sqlalchemy import BigInteger, Column, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, Column, ForeignKey, Integer, JSON, String, Text
 
 from src.infrastructure.database.pg_connection import Base
 
@@ -20,10 +20,21 @@ class Files(Base):
     __tablename__ = "files"
     id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-    filename = Column(String, nullable=False, unique=True)
+    filename = Column(String, nullable=False)
+    file_key = Column(String, nullable=False, unique=True)
     file_url = Column(String, nullable=False)
     giga_file_id = Column(String, nullable=False)
     created_at = Column(BigInteger, default=int(time.time()), nullable=False)
+
+
+class Workspaces(Base):
+    __tablename__ = "workspaces"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey('users.id', ondelete='CASCADE'), nullable=False, unique=True)
+    base_url = Column(String, nullable=False, default="")
+    headers = Column(JSON, nullable=False, default=dict)
+    created_at = Column(BigInteger, default=lambda: int(time.time()), nullable=False)
+    updated_at = Column(BigInteger, default=lambda: int(time.time()), onupdate=lambda: int(time.time()), nullable=False)
 
 
 class Tests(Base):

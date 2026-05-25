@@ -6,11 +6,17 @@ services:
       - "8000:8000"
     environment:
       AGENT_LLM_PROVIDER: ${AGENT_LLM_PROVIDER:-gigachat}
+      REDIS_DSN: ${REDIS_DSN:-redis://redis:6379}
+      RATE_LIMIT_REQUESTS: ${RATE_LIMIT_REQUESTS:-120}
+      RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-60}
+      TG_BOT_TOKEN: ${TG_BOT_TOKEN:-unset}
+      TG_CHAT_ID: ${TG_CHAT_ID:-unset}
       # OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
       # OLLAMA_AGENT_MODEL: ${OLLAMA_AGENT_MODEL:-qwen2.5:7b}
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    # depends_on:
+    depends_on:
+      - redis
       # ollama-pull:
       #   condition: service_completed_successfully
     networks:

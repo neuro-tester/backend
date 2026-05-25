@@ -11,7 +11,7 @@ class IS3Repository(ABC):
             content_type: str | None = None,
             size: int | None = None,
     ) -> str:
-        """Сохраняет файл и возвращает публичный или внутренний URL."""
+        """Сохраняет файл и возвращает внутренний URI объекта."""
 
     @abstractmethod
     async def download(self, file_key: str) -> bytes:

@@ -1,7 +1,7 @@
 import logging
 from typing import Literal
 
-from application.common.exceptions import NotFoundError
+from src.application.common.exceptions import NotFoundError
 from src.application.interfaces.test_executor import ITestExecutor
 from src.application.dto.generation import GenerateE2ETestCommand, GeneratedTest
 from src.application.dto.tests import CreateTestData

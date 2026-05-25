@@ -6,7 +6,7 @@ from typing import Any, Optional
 class ExecuteTestCommand:
     user_id: int
     test_id: str
-    base_url: str
+    base_url: str | None = None
     is_admin: bool = False
 
 

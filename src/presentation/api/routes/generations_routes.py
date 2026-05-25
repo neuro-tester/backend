@@ -1,9 +1,10 @@
 import logging
 
 from fastapi import Depends
+from fastapi_cache import FastAPICache
 
-from application.common.exceptions import NotFoundError, PermissionDeniedError
-from application.interfaces.repositories import ITestsRepository
+from src.application.common.exceptions import NotFoundError, PermissionDeniedError
+from src.application.interfaces.repositories import ITestsRepository
 from src.presentation.api.dependencies.repositories import get_tests_repository
 from src.application.use_cases.generate_and_validate_test import GenerateAndValidateE2ETestUseCase
 from src.presentation.api.dependencies.use_cases import get_generate_and_validate_e2e_test_use_case
@@ -45,6 +46,7 @@ async def generate_e2e_sequence(
             prompt=prompt.text,
         )
     )
+    await FastAPICache.clear(namespace="tests")
     return JSONAgentData(
         test_id=generated.test_id,
         test_name=generated.test_name,
@@ -73,6 +75,7 @@ async def improve_e2e_test(
         test_id_for_analysis=test_id,
         regeneration_prompt=None,  
     )
+    await FastAPICache.clear(namespace="tests")
 
     return JSONAgentData(
         test_id=generated.test_id,

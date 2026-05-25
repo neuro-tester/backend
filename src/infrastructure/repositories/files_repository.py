@@ -22,6 +22,7 @@ class FilesRepository:
             id=file.id,
             user_id=file.user_id,
             filename=file.filename,
+            file_key=file.file_key,
             file_url=file.file_url,
             giga_file_id=file.giga_file_id,
             created_at=file.created_at,
@@ -31,6 +32,7 @@ class FilesRepository:
     @database_manager
     async def save_file(
             user_id: int,
+            filename: str,
             file_key: str,
             file_url: str,
             giga_file_id: str,
@@ -41,7 +43,8 @@ class FilesRepository:
 
         Args:
             user_id: Идентификатор владельца файла.
-            file_key: Ключ или имя файла в объектном хранилище.
+            filename: Исходное имя загруженного файла.
+            file_key: Уникальный ключ файла в объектном хранилище.
             file_url: URL файла в объектном хранилище.
             giga_file_id: Идентификатор файла в LLM-хранилище.
             session: Асинхронная сессия PostgreSQL.
@@ -53,7 +56,8 @@ class FilesRepository:
             insert(Files)
             .values(
                 user_id=user_id,
-                filename=file_key,
+                filename=filename,
+                file_key=file_key,
                 file_url=file_url,
                 giga_file_id=giga_file_id
             )
@@ -98,12 +102,12 @@ class FilesRepository:
 
     @staticmethod
     @database_manager
-    async def get_file_by_filename(filename: str, session: AsyncSession) -> StoredFile | None:
+    async def get_file_by_file_key(file_key: str, session: AsyncSession) -> StoredFile | None:
         """
-        Возвращает метаданные файла по имени или ключу.
+        Возвращает метаданные файла по уникальному ключу.
 
         Args:
-            filename: Имя или ключ файла.
+            file_key: Уникальный ключ файла.
             session: Асинхронная сессия PostgreSQL.
 
         Returns:
@@ -111,40 +115,46 @@ class FilesRepository:
         """
         result = await session.execute(
             select(Files)
-            .where(Files.filename == filename)
+            .where(Files.file_key == file_key)
         )
         if file := result.scalar_one_or_none():
             return FilesRepository._to_stored_file(file)
         return None
 
     @staticmethod
-    async def get_by_filename(filename: str) -> StoredFile | None:
+    async def get_by_file_key(file_key: str) -> StoredFile | None:
         """
-        Возвращает метаданные файла по имени или ключу.
+        Возвращает метаданные файла по уникальному ключу.
 
         Args:
-            filename: Имя или ключ файла.
+            file_key: Уникальный ключ файла.
 
         Returns:
             Метаданные файла или None, если запись не найдена.
         """
-        return await FilesRepository.get_file_by_filename(filename)
+        return await FilesRepository.get_file_by_file_key(file_key)
 
     @staticmethod
-    async def save(user_id: int, filename: str, file_url: str, giga_file_id: str) -> StoredFile | None:
+    async def get_by_filename(filename: str) -> StoredFile | None:
+        """Оставлено для обратной совместимости: ищет по уникальному ключу файла."""
+        return await FilesRepository.get_by_file_key(filename)
+
+    @staticmethod
+    async def save(user_id: int, filename: str, file_key: str, file_url: str, giga_file_id: str) -> StoredFile | None:
         """
         Сохраняет метаданные файла через интерфейс репозитория.
 
         Args:
             user_id: Идентификатор владельца файла.
-            filename: Имя или ключ файла в объектном хранилище.
+            filename: Исходное имя загруженного файла.
+            file_key: Уникальный ключ файла в объектном хранилище.
             file_url: URL файла в объектном хранилище.
             giga_file_id: Идентификатор файла в LLM-хранилище.
 
         Returns:
             Метаданные сохраненного файла или None, если запись не создана.
         """
-        return await FilesRepository.save_file(user_id, filename, file_url, giga_file_id)
+        return await FilesRepository.save_file(user_id, filename, file_key, file_url, giga_file_id)
 
     @staticmethod
     @database_manager
@@ -161,7 +171,7 @@ class FilesRepository:
         """
         result = await session.execute(
             delete(Files)
-            .where(Files.filename == file_key)
+            .where(Files.file_key == file_key)
             .returning(Files)
         )
         await session.commit()

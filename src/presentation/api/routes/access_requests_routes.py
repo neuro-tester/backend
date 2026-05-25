@@ -1,4 +1,6 @@
 from fastapi import Depends
+from fastapi_cache import FastAPICache
+from fastapi_cache.decorator import cache
 
 from src.application.use_cases.manage_access_requests import (
     CreateAccessRequestUseCase,
@@ -38,10 +40,12 @@ async def create_access_request(
         use_case: CreateAccessRequestUseCase = Depends(get_create_access_request_use_case),
 ):
     result = await use_case.execute(request.to_command())
+    await FastAPICache.clear(namespace="access_requests")
     return AccessRequestSchema.from_dto(result)
 
 
 @router.get("", response_model=list[AccessRequestSchema])
+@cache(expire=60, namespace="access_requests")
 async def get_access_requests_list(
         current_user=Depends(get_current_admin),
         use_case: GetAccessRequestsUseCase = Depends(get_access_requests_use_case),
@@ -51,6 +55,7 @@ async def get_access_requests_list(
 
 
 @router.get("/{request_id}", response_model=AccessRequestSchema)
+@cache(expire=60, namespace="access_requests")
 async def get_concrete_access_request(
         request_id: int,
         current_user=Depends(get_current_admin),
@@ -68,6 +73,7 @@ async def update_access_request(
         use_case: UpdateAccessRequestUseCase = Depends(get_update_access_request_use_case),
 ):
     result = await use_case.execute(request.to_command(request_id))
+    await FastAPICache.clear(namespace="access_requests")
     return AccessRequestSchema.from_dto(result)
 
 
@@ -79,6 +85,7 @@ async def update_access_request_status(
         use_case: UpdateAccessRequestStatusUseCase = Depends(get_update_access_request_status_use_case),
 ):
     result = await use_case.execute(request.to_command(request_id))
+    await FastAPICache.clear(namespace="access_requests")
     return AccessRequestSchema.from_dto(result)
 
 
@@ -90,4 +97,5 @@ async def update_access_request_admin_comment(
         use_case: UpdateAccessRequestAdminCommentUseCase = Depends(get_update_access_request_admin_comment_use_case),
 ):
     result = await use_case.execute(request.to_command(request_id))
+    await FastAPICache.clear(namespace="access_requests")
     return AccessRequestSchema.from_dto(result)

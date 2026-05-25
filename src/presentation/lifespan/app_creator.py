@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException
 from starlette.middleware.cors import CORSMiddleware
 
 from src.presentation.api import base_router
+from src.presentation.api.middlewares.rate_limiter import RedisRateLimitMiddleware
 from src.presentation.lifespan.app_exceptions import app_exception_handler
 from src.presentation.lifespan.lifespan import lifespan
 
@@ -19,6 +20,11 @@ class AppCreator:
             allow_methods=["*"],
             allow_headers=["*"],
         )
+        return self
+
+    def register_rate_limit_middleware(self):
+        """Регистрирует ограничение частоты запросов."""
+        self.app.add_middleware(RedisRateLimitMiddleware)
         return self
 
     def register_error_handlers(self):

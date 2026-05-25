@@ -1,3 +1,5 @@
+import logging
+
 from src.application.common.exceptions import NotFoundError
 from src.application.dto.access_requests import (
     AccessRequestCreateData,
@@ -8,12 +10,20 @@ from src.application.dto.access_requests import (
     UpdateAccessRequestCommand,
     UpdateAccessRequestStatusCommand,
 )
+from src.application.interfaces.notifications import INotificationService
 from src.application.interfaces.repositories import IAccessRequestsRepository
+
+logger = logging.getLogger(__name__)
 
 
 class CreateAccessRequestUseCase:
-    def __init__(self, access_requests: IAccessRequestsRepository):
+    def __init__(
+            self,
+            access_requests: IAccessRequestsRepository,
+            notifications: INotificationService | None = None,
+    ):
         self.access_requests = access_requests
+        self.notifications = notifications
 
     async def execute(self, command: CreateAccessRequestCommand) -> AccessRequestData:
         """
@@ -25,7 +35,7 @@ class CreateAccessRequestUseCase:
         Returns:
             Созданная заявка.
         """
-        return await self.access_requests.create(
+        created = await self.access_requests.create(
             AccessRequestCreateData(
                 name=command.name,
                 company=command.company,
@@ -35,6 +45,12 @@ class CreateAccessRequestUseCase:
                 comment=command.comment,
             )
         )
+        if self.notifications is not None:
+            try:
+                await self.notifications.send_access_request_created(created)
+            except Exception:
+                logger.exception("Failed to send Telegram notification for access request %s", created.id)
+        return created
 
 
 class GetAccessRequestsUseCase:
