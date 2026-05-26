@@ -1,7 +1,11 @@
+import json
+import logging
 from typing import Any
 
 from src.application.interfaces.agents import ICorrectCheckerAgentService
 from src.infrastructure.neuro_clients.correct_checker.correct_checker import CorrectCheckerAgent
+
+logger = logging.getLogger(__name__)
 
 
 class CorrectCheckerAgentService(ICorrectCheckerAgentService):
@@ -17,4 +21,21 @@ class CorrectCheckerAgentService(ICorrectCheckerAgentService):
 
     async def check(self, prompt_result: Any, generated_test: dict[str, Any]):
         """Проверяет сгенерированные тестовые данные."""
-        return await self.prompt(str(prompt_result), str(generated_test))
+        result = await self.prompt(str(prompt_result), str(generated_test))
+        content = getattr(result, "content", result)
+        if isinstance(content, dict):
+            return content
+        if not isinstance(content, str):
+            return result
+
+        raw_content = content.strip()
+        if raw_content.startswith("```json"):
+            raw_content = raw_content.split("```json", 1)[1].split("```", 1)[0].strip()
+        elif raw_content.startswith("```"):
+            raw_content = raw_content.split("```", 1)[1].split("```", 1)[0].strip()
+
+        try:
+            return json.loads(raw_content)
+        except json.JSONDecodeError:
+            logger.warning("Correct checker returned non-JSON response: %s", raw_content[:500])
+            return result

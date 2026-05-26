@@ -11,7 +11,8 @@ class GigaChatAgentModelFactory(IAgentChatModelFactory):
         return create_gigachat(
             model="GigaChat-2-MAX",
             temperature=config.AGENT_LLM_TEMPERATURE,
-            timeout=120.0,
+            timeout=config.AGENT_LLM_TIMEOUT_SECONDS,
+            max_tokens=config.AGENT_LLM_MAX_TOKENS,
             max_retries=2,
         )
 
@@ -22,6 +23,8 @@ class OllamaAgentModelFactory(IAgentChatModelFactory):
             model=config.OLLAMA_AGENT_MODEL,
             base_url=config.OLLAMA_BASE_URL,
             temperature=config.AGENT_LLM_TEMPERATURE,
+            timeout=config.AGENT_LLM_TIMEOUT_SECONDS,
+            max_tokens=config.AGENT_LLM_MAX_TOKENS,
         )
 
 

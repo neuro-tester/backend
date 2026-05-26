@@ -32,6 +32,28 @@ class ScenarioAgentClient:
         retriever_model = await retriever_client.get_model()
 
         docs = retriever_model.invoke(search_query)
+        supplemental_queries = [
+            "registration register signup create user account login auth token authorization",
+            f"{search_query} negative invalid unauthorized not found required fields",
+            f"{search_query} requestBody schema required properties body payload example",
+        ]
+        for supplemental_query in supplemental_queries:
+            docs.extend(retriever_model.invoke(supplemental_query))
+
+        unique_docs = []
+        seen_docs = set()
+        for doc in docs:
+            doc_key = (
+                doc.metadata.get("method"),
+                doc.metadata.get("path"),
+                doc.page_content,
+            )
+            if doc_key in seen_docs:
+                continue
+            seen_docs.add(doc_key)
+            unique_docs.append(doc)
+        docs = unique_docs
+
         if not docs:
             return "Нет релевантных эндпоинтов в контексте. Пустые доксы"
 
@@ -51,9 +73,12 @@ class ScenarioAgentClient:
             ("human",
              """Тебе предоставлено подробное описание сценариев тестирования (может содержать разметку и несколько разделов). 
              Твоя задача — преобразовать это описание в строгую JSON-структуру согласно примеру из системного сообщения. 
-             Не добавляй новых шагов или сценариев, не придумывай цели. Используй только эндпоинты из списка разрешённых.
+             Не придумывай цели. Можно добавлять подготовительные шаги, если они нужны для основного сценария: регистрация, вход, создание зависимых сущностей.
+             Используй предоставленные эндпоинты как релевантный контекст спецификации. Не придумывай method/path/body-поля вне этого контекста.
+             Для POST/PUT/PATCH обязательно смотри requestBody в контексте спецификации. Если requestBody содержит required/properties, перечисли в request.body все обязательные поля с конкретными тестовыми значениями или корректными {{placeholder}} из предыдущих шагов.
+             Пустой request.body для POST/PUT/PATCH допустим только если в спецификации у endpoint нет requestBody или requestBody явно пустой.
 
-             Разрешённые эндпоинты:
+             Релевантные эндпоинты:
              {allowed_endpoints}
 
              Контекст спецификации (JSON-описания эндпоинтов):

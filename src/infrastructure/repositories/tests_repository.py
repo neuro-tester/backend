@@ -1,6 +1,7 @@
 from typing import Any
 
 from bson import ObjectId
+from pymongo import ReturnDocument
 
 from src.application.dto.tests import CreateTestData, SavedTest
 from src.application.interfaces.repositories import ITestsRepository
@@ -195,11 +196,16 @@ class TestsRepository(ITestsRepository):
         return None
     
     @staticmethod
-    async def update_execution_result(test_id: str, execution_result: dict) -> None:
+    async def update_execution_result(test_id: str, execution_result: dict) -> SavedTest | None:
         """Сохраняет результат выполнения теста."""
         if not ObjectId.is_valid(test_id):
-            return
-        await collection.update_one(
+            return None
+
+        updated_document = await collection.find_one_and_update(
             {"_id": ObjectId(test_id)},
-            {"$set": {"execution_results": execution_result}}
+            {"$set": {"test": execution_result, "execution_results": execution_result}},
+            return_document=ReturnDocument.AFTER,
         )
+        if updated_document is not None:
+            return TestsRepository._to_saved_test(updated_document)
+        return None

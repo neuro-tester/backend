@@ -1,12 +1,7 @@
 import pathlib
-import logging
-
 from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_core.output_parsers import JsonOutputParser
-from langchain_core.prompts import ChatPromptTemplate
 
 from src.application.interfaces.llm import IAgentChatModelFactory
-from src.application.dto.neuro import PromptAgentFirstVar
 from src.infrastructure.neuro_clients.agent_chat_model_factory import create_agent_chat_model_factory
 
 
@@ -23,23 +18,16 @@ class ResultCheckerAgentClient:
 
     async def send_prompt(self, message: HumanMessage):
         """Асинхронная отправка промпта"""
-        prompt = ChatPromptTemplate.from_messages([
-            self.system_message,
-            (
-                "human",
-                "{question}\n\n"
+        prompt_message = HumanMessage(
+            content=(
+                f"{message.content}\n\n"
                 "Верни только валидный JSON без markdown-разметки и пояснений. "
-                "JSON должен строго соответствовать схеме ниже.\n"
-                "{format_instructions}",
+                "JSON должен строго соответствовать схеме из системной инструкции."
             ),
-        ])
+            additional_kwargs=message.additional_kwargs,
+        )
 
-        chain = prompt | self.model
-
-        response = await chain.ainvoke({
-            "question": message.content,
-            "format_instructions": "",
-        })
+        response = await self.model.ainvoke([self.system_message, prompt_message])
 
         if hasattr(response, "content"):
             return response.content

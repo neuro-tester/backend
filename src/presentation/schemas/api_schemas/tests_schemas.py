@@ -9,6 +9,7 @@ class TestSchema(BaseModel):
     test_id: str
     test_name: str
     test: dict
+    execution_results: dict | None = None
 
     @classmethod
     def from_dto(cls, test: SavedTest) -> "TestSchema":
@@ -17,6 +18,7 @@ class TestSchema(BaseModel):
             test_id=test.test_id,
             test_name=test.test_name,
             test=test.test,
+            execution_results=test.execution_results,
         )
 
 

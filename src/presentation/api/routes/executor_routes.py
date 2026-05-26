@@ -21,10 +21,10 @@ router = Router(
 async def start_sending_requests(
         test_id: str,
         base_url: str | None = Query(default=None),
+        auth_token: str | None = Query(default=None),
         current_user=Depends(get_current_user),
         use_case: ExecuteE2ETestUseCase = Depends(get_execute_e2e_test_use_case),
 ):
-    headers = {"Authorization": f"Bearer {auth_token}"} if auth_token else {}
     updated = await use_case.execute(
         ExecuteTestCommand(
             user_id=current_user.id,

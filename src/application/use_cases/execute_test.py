@@ -42,10 +42,12 @@ class ExecuteE2ETestUseCase:
         if not base_url:
             raise ApplicationError("Base URL is not configured")
 
-        execution_result = await self.executor.run(base_url, saved_test.test, workspace.headers)
-        await self.tests.update_execution_result(command.test_id, execution_result)
+        headers = dict(workspace.headers or {})
+        if command.auth_token:
+            headers["Authorization"] = f"Bearer {command.auth_token}"
 
-        updated_test = await self.tests.get(command.test_id)
+        execution_result = await self.executor.run(base_url, saved_test.test, headers)
+        updated_test = await self.tests.update_execution_result(command.test_id, execution_result)
         if not updated_test:
             raise NotFoundError("Test not found")
         return updated_test

@@ -11,7 +11,7 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
     """Ограничивает частоту запросов по IP-адресу через Redis."""
 
     async def dispatch(self, request: Request, call_next) -> Response:
-        if request.method == "OPTIONS" or request.url.path in {"/docs", "/redoc", "/openapi.json"}:
+        if request.method == "OPTIONS" or request.url.path in {"/docs", "/redoc", "/openapi.json", "/metrics"}:
             return await call_next(request)
 
         redis = getattr(request.app.state, "redis", None)

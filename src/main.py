@@ -13,12 +13,23 @@ logging.basicConfig(
     datefmt='%Y-%m-%d %H:%M:%S'
 )
 
+
+class MetricsAccessLogFilter(logging.Filter):
+    """Скрывает регулярные scrape-запросы Prometheus из access-log."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return "/metrics" not in record.getMessage()
+
+
+logging.getLogger("uvicorn.access").addFilter(MetricsAccessLogFilter())
+
 app = (
     AppCreator()
     .register_routers()
-    .register_cors_middleware()
+    .register_metrics()
     .register_rate_limit_middleware()
     .register_error_handlers()
+    .register_cors_middleware()
     .get_app()
 )
 

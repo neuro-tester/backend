@@ -1,10 +1,27 @@
+import time
+
 from fastapi import FastAPI, HTTPException
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+from starlette.requests import Request
+from starlette.responses import Response
 from starlette.middleware.cors import CORSMiddleware
 
+from src.config import config
 from src.presentation.api import base_router
 from src.presentation.api.middlewares.rate_limiter import RedisRateLimitMiddleware
-from src.presentation.lifespan.app_exceptions import app_exception_handler
+from src.presentation.lifespan.app_exceptions import app_exception_handler, is_allowed_cors_origin
 from src.presentation.lifespan.lifespan import lifespan
+
+HTTP_REQUESTS_TOTAL = Counter(
+    "http_requests_total",
+    "Total HTTP requests",
+    ["method", "handler", "status"],
+)
+HTTP_REQUEST_DURATION_SECONDS = Histogram(
+    "http_request_duration_seconds",
+    "HTTP request duration in seconds",
+    ["method", "handler"],
+)
 
 
 class AppCreator:
@@ -13,18 +30,66 @@ class AppCreator:
 
     def register_cors_middleware(self):
         """Регистрирует CORS middleware в приложении FastAPI."""
+        allow_origins = [
+            origin.strip()
+            for origin in config.CORS_ALLOW_ORIGINS.split(",")
+            if origin.strip()
+        ]
         self.app.add_middleware(
             CORSMiddleware,
-            allow_origins=["*"],
+            allow_origins=allow_origins,
+            allow_origin_regex=config.CORS_ALLOW_ORIGIN_REGEX or None,
             allow_credentials=True,
             allow_methods=["*"],
             allow_headers=["*"],
         )
+
+        @self.app.middleware("http")
+        async def cors_headers_middleware(request: Request, call_next):
+            response = await call_next(request)
+            origin = request.headers.get("origin")
+            if origin and is_allowed_cors_origin(origin):
+                response.headers.setdefault("Access-Control-Allow-Origin", origin)
+                response.headers.setdefault("Access-Control-Allow-Credentials", "true")
+                response.headers.setdefault("Vary", "Origin")
+            return response
+
         return self
 
     def register_rate_limit_middleware(self):
         """Регистрирует ограничение частоты запросов."""
         self.app.add_middleware(RedisRateLimitMiddleware)
+        return self
+
+    def register_metrics(self):
+        """Регистрирует endpoint Prometheus metrics."""
+        @self.app.get("/metrics", include_in_schema=False)
+        async def metrics():
+            return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+        @self.app.middleware("http")
+        async def metrics_middleware(request: Request, call_next):
+            if request.url.path == "/metrics":
+                return await call_next(request)
+
+            start_time = time.perf_counter()
+            response = await call_next(request)
+            duration = time.perf_counter() - start_time
+            route = request.scope.get("route")
+            handler = getattr(route, "path", request.url.path)
+            status = f"{response.status_code // 100}xx"
+
+            HTTP_REQUESTS_TOTAL.labels(
+                method=request.method,
+                handler=handler,
+                status=status,
+            ).inc()
+            HTTP_REQUEST_DURATION_SECONDS.labels(
+                method=request.method,
+                handler=handler,
+            ).observe(duration)
+            return response
+
         return self
 
     def register_error_handlers(self):

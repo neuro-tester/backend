@@ -1,6 +1,6 @@
 from typing import Any, Dict, List
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AliasChoices, BaseModel, Field, field_validator
 
 
 class PromptAgentFirstVar(BaseModel):
@@ -18,10 +18,16 @@ class QueryParamsDict(BaseModel):
 
 
 class RequestBlock(BaseModel):
-    path: str = Field(default="")
     query_params: Dict[str, Any] = Field(default_factory=dict)
     headers: Dict[str, Any] = Field(default_factory=dict)
     body: Dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("query_params", "headers", "body", mode="before")
+    def normalize_empty_request_mapping(cls, value):
+        """Принимает пустые list/null от LLM как пустой объект запроса."""
+        if value is None or value == []:
+            return {}
+        return value
 
 
 class Step(BaseModel):
@@ -34,7 +40,8 @@ class Step(BaseModel):
     expected_result_description: str
     response: Any
     request: RequestBlock = Field(default_factory=RequestBlock)
-    status_code: str
+    expected_status_code: str = Field(validation_alias=AliasChoices("expected_status_code", "status_code"))
+    response_status_code: int | None = None
     extract_to_shared_data: Dict[str, str] = Field(default_factory=dict)
 
     @field_validator("extract_to_shared_data", mode="before")

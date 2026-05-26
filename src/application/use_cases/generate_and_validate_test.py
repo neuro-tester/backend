@@ -30,6 +30,7 @@ from src.application.interfaces.agents import (
     IResultCheckerAgentService,
 )
 from src.application.interfaces.repositories import IUserFilesRepository, ITestsRepository
+from src.application.use_cases.normalize_tests import normalize_test_credentials
 class GenerateAndValidateE2ETestUseCase:
     def __init__(
         self,
@@ -58,6 +59,9 @@ class GenerateAndValidateE2ETestUseCase:
         logging.info(f"[Improve] Запуск. test_id_for_analysis={test_id_for_analysis}")
 
         saved_test = None
+        user_files = await self.files.get_by_user_id(command.user_id)
+        file_ids = [f.giga_file_id for f in user_files]
+        files_raw = await self.files.get_raws_by_user_id(command.user_id)
 
         if test_id_for_analysis:
             saved_test = await self.tests.get(test_id_for_analysis)
@@ -71,7 +75,8 @@ class GenerateAndValidateE2ETestUseCase:
             analysis: TestAnalysis = await self.result_checker.analyze(
                 extended_spec=command.prompt,    
                 scenarios_json=saved_test.test,       
-                execution_results=execution_results   
+                execution_results=execution_results,
+                file_ids=file_ids,
             )
 
             logging.info(f"[Checker] Success Rate: {analysis.overall_success_rate:.1%} | "
@@ -81,11 +86,6 @@ class GenerateAndValidateE2ETestUseCase:
             if analysis.regeneration_prompt:
                 regeneration_prompt = analysis.regeneration_prompt
                 logging.info(f"[Checker] Получен regeneration_prompt длиной {len(regeneration_prompt)} символов")
-
-        # Генерация 
-        user_files = await self.files.get_by_user_id(command.user_id)
-        file_ids = [f.giga_file_id for f in user_files]
-        files_raw = await self.files.get_raws_by_user_id(command.user_id)
 
         prompt_result = await self.prompt_generator.generate(command.prompt, file_ids)
         flows = await self.flow_generator.generate(prompt_result)
@@ -100,6 +100,7 @@ class GenerateAndValidateE2ETestUseCase:
 
         scenario_text = getattr(scenario_result, "content", str(scenario_result))
         generated_test = await self.json_generator.generate(scenario_text, file_ids)
+        generated_test = normalize_test_credentials(generated_test)
 
         # Сохранение
         if test_id_for_analysis and saved_test is not None:

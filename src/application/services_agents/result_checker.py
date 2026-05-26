@@ -1,25 +1,29 @@
 import json
 import logging
-from typing import Any
+
 from src.application.dto.checker import TestAnalysis
 from src.infrastructure.neuro_clients.result_checker.result_checker import ResultCheckerAgentClient
 from src.application.interfaces.agents import IResultCheckerAgentService
-from src.infrastructure.neuro_clients.correct_checker.correct_checker import CorrectCheckerAgent
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage
+
 
 class ResultCheckerAgentService(IResultCheckerAgentService):
     def __init__(self, agent_client: ResultCheckerAgentClient):
         self.agent = agent_client
 
     async def analyze(
-    self,
-    extended_spec: str,
-    scenarios_json: dict,
-    execution_results: dict
-) -> TestAnalysis:
+            self,
+            extended_spec: str,
+            scenarios_json: dict,
+            execution_results: dict,
+            file_ids: list[str] | None = None,
+    ) -> TestAnalysis:
         
         question = f"""Расширенное ТЗ:
     {extended_spec}
+
+    Файл спецификации API прикреплен к сообщению через GigaChat attachments.
+    Используй его как основной источник правды по endpoint, method, request/response schema и статус-кодам.
 
     Сгенерированные сценарии:
     {json.dumps(scenarios_json, ensure_ascii=False, indent=2)}
@@ -29,9 +33,14 @@ class ResultCheckerAgentService(IResultCheckerAgentService):
     """
 
         try:
-            logging.info("[Checker] Отправка запроса на анализ...")
+            logging.info("[Checker] Отправка запроса на анализ, attachments=%s", len(file_ids or []))
 
-            raw_response = await self.agent.send_prompt(HumanMessage(content=question))
+            raw_response = await self.agent.send_prompt(
+                HumanMessage(
+                    content=question,
+                    additional_kwargs={"attachments": file_ids or []},
+                )
+            )
             
             logging.info(f"[Checker] Raw ответ получен (длина: {len(raw_response)} символов)")
 

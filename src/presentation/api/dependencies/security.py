@@ -1,26 +1,29 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
-from fastapi import Security
-from fastapi.security import HTTPBearer
+from fastapi import Cookie, Security
 
 from src.application.common.exceptions import PermissionDeniedError
+from src.config import config
 from src.domain.entities.users import User
 from src.infrastructure.repositories.auth_repository import AuthRepository
 from src.infrastructure.repositories.users_repository import UsersRepository
 
-auth_scheme = HTTPBearer()
 
-
-async def get_current_user(token=Security(auth_scheme)):
+async def get_current_user(
+        access_token: str | None = Cookie(default=None, alias=config.AUTH_ACCESS_COOKIE_NAME),
+):
     """Возвращает текущего пользователя по access-токену."""
-    payload = await AuthRepository().decode_token(token.credentials)
+    if not access_token:
+        raise PermissionDeniedError("Не найден access-токен")
+
+    payload = await AuthRepository().decode_token(access_token)
 
     if payload.get("jti"):
         raise PermissionDeniedError("Использован refresh-токен")
 
     expire = payload.get("exp")
     expire_time = datetime.fromtimestamp(int(expire), timezone.utc) if expire else None
-    current_time = datetime.now(timezone.utc) + timedelta(hours=3)
+    current_time = datetime.now(timezone.utc)
     if not expire_time or expire_time < current_time:
         raise PermissionDeniedError("Токен истек")
 

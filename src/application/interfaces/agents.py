@@ -36,7 +36,9 @@ class IResultCheckerAgentService(ABC):
     @abstractmethod
     async def analyze(
         self,
+        extended_spec: str,
         scenarios_json: dict,
-        execution_results: dict
+        execution_results: dict,
+        file_ids: list[str] | None = None,
     ) -> TestAnalysis:
          """Анализиует результат общего тестирования"""

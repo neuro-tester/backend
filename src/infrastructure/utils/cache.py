@@ -4,6 +4,8 @@ from typing import Any
 
 from fastapi import Request, Response
 
+from src.config import config
+
 
 def authenticated_request_key_builder(
         func: Callable[..., Any],
@@ -18,7 +20,7 @@ def authenticated_request_key_builder(
     if request is None:
         raw_key = f"{func.__module__}:{func.__name__}:{args}:{kwargs}"
     else:
-        authorization = request.headers.get("authorization", "")
-        raw_key = f"{request.method}:{request.url.path}:{request.url.query}:{authorization}"
+        access_token = request.cookies.get(config.AUTH_ACCESS_COOKIE_NAME, "")
+        raw_key = f"{request.method}:{request.url.path}:{request.url.query}:{access_token}"
     digest = hashlib.md5(raw_key.encode()).hexdigest()
     return f"{namespace}:{digest}"

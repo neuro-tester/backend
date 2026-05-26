@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from src.application.common.exceptions import ApplicationError, PermissionDeniedError
 from src.application.dto.auth import LoginCommand, LoginResult, RegisterUserCommand, TokenPair
@@ -94,7 +94,7 @@ class RefreshTokenUseCase:
             raise PermissionDeniedError("Не валидный refresh-токен")
 
         expire_time = datetime.fromtimestamp(int(expire), timezone.utc)
-        current_time = datetime.now(timezone.utc) + timedelta(hours=3)
+        current_time = datetime.now(timezone.utc)
         if expire_time < current_time:
             return LoginResult(refresh_expired=True)
 

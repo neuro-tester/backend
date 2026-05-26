@@ -309,5 +309,5 @@ class ITestsRepository(ABC):
         """
 
     @abstractmethod
-    async def update_execution_result(self, test_id: str, execution_result: dict) -> None:
-        """Сохраняет результат выполнения теста, не изменяя исходный test."""
+    async def update_execution_result(self, test_id: str, execution_result: dict) -> SavedTest | None:
+        """Сохраняет результат выполнения теста в test и execution_results."""

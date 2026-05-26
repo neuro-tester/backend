@@ -13,7 +13,7 @@ class LoginUserSchema(BaseModel):
 
 
 class RefreshTokenSchema(BaseModel):
-    token: str
+    token: str | None = None
 
 
 class TokensSchema(BaseModel):
@@ -28,14 +28,14 @@ class TokensSchema(BaseModel):
 
 class LoginSchema(BaseModel):
     refresh_expired: bool = False
-    tokens: TokensSchema = None
+    tokens: TokensSchema | None = None
 
     @classmethod
-    def from_dto(cls, result: LoginResult) -> "LoginSchema":
+    def from_dto(cls, result: LoginResult, *, include_tokens: bool = False) -> "LoginSchema":
         """Преобразует DTO прикладного слоя в API-схему."""
         return cls(
             refresh_expired=result.refresh_expired,
-            tokens=TokensSchema.from_dto(result.tokens) if result.tokens else None,
+            tokens=TokensSchema.from_dto(result.tokens) if include_tokens and result.tokens else None,
         )
 
 

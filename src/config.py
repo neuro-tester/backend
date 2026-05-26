@@ -27,9 +27,23 @@ class Config(Settings):
     REDIS_DSN: str = Field(default="redis://redis:6379")
     RATE_LIMIT_REQUESTS: int = Field(default=120)
     RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60)
+    CORS_ALLOW_ORIGINS: str = Field(
+        default="http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173"
+    )
+    CORS_ALLOW_ORIGIN_REGEX: str | None = Field(default=r"https?://(localhost|127\.0\.0\.1)(:\d+)?")
+
+    AUTH_ACCESS_COOKIE_NAME: str = Field(default="access_token")
+    AUTH_REFRESH_COOKIE_NAME: str = Field(default="refresh_token")
+    AUTH_COOKIE_SECURE: bool = Field(default=False)
+    AUTH_COOKIE_SAMESITE: str = Field(default="lax")
+    AUTH_COOKIE_DOMAIN: str | None = Field(default=None)
+    AUTH_ACCESS_COOKIE_MAX_AGE_SECONDS: int = Field(default=60 * 60)
+    AUTH_REFRESH_COOKIE_MAX_AGE_SECONDS: int = Field(default=60 * 60 * 24 * 30)
 
     AGENT_LLM_PROVIDER: str = Field(default="gigachat")  # gigachat | ollama
-    AGENT_LLM_TEMPERATURE: float = Field(default=0.7)
+    AGENT_LLM_TEMPERATURE: float = Field(default=0.4)
+    AGENT_LLM_TIMEOUT_SECONDS: float = Field(default=660.0)
+    AGENT_LLM_MAX_TOKENS: int = Field(default=16000)
 
     OLLAMA_BASE_URL: str = Field(default="http://ollama:11434")
     OLLAMA_AGENT_MODEL: str = Field(default="qwen2.5:7b")
