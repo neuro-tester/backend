@@ -25,6 +25,7 @@ AUTH_TOKEN_PATHS = (
     "headers.authorization",
     "headers.x-auth-token",
 )
+SENSITIVE_KEYS = {"authorization", "cookie", "token", "access_token", "refresh_token", "password", "secret"}
 DESCRIPTIVE_SHARED_DATA_WORDS = (
     "id ",
     "token ",
@@ -40,6 +41,18 @@ DESCRIPTIVE_SHARED_DATA_WORDS = (
 logger = logging.getLogger(__name__)
 
 
+def redact_sensitive(value: Any) -> Any:
+    """Маскирует секреты перед логированием."""
+    if isinstance(value, Mapping):
+        return {
+            key: "***" if str(key).lower() in SENSITIVE_KEYS else redact_sensitive(nested)
+            for key, nested in value.items()
+        }
+    if isinstance(value, list):
+        return [redact_sensitive(item) for item in value]
+    return value
+
+
 def log_response(response: httpx.Response, request_body: str = None) -> None:
     """
     Логирует запрос и ответ в зависимости от статус-кода.
@@ -51,7 +64,7 @@ def log_response(response: httpx.Response, request_body: str = None) -> None:
 
     # Определяем уровень логирования
     if 200 <= status < 300:
-        level = logging.INFO
+        level = logging.DEBUG
     elif 400 <= status < 500:
         level = logging.WARNING
     else:
@@ -60,19 +73,19 @@ def log_response(response: httpx.Response, request_body: str = None) -> None:
     # Пытаемся получить тело ответа в удобном виде
     try:
         resp_body = response.json()
-        body_preview = str(resp_body)[:500]  # обрезаем для читаемости
+        body_preview = str(redact_sensitive(resp_body))[:500]
     except Exception:
         body_preview = response.text[:500]
 
     # Логируем основную строку
     logger.log(
         level,
-        "%s %s -> %d %s | Body: %s",
+        "target_response method=%s url=%s status=%d reason=%s body_preview=%s",
         method,
         url,
         status,
         response.reason_phrase,
-        body_preview,
+        redact_sensitive(body_preview),
     )
 
     # При DEBUG можно вывести полные заголовки и тело запроса
@@ -289,12 +302,12 @@ class TestExecutor(ITestExecutor):
         self.scenario_results.clear()
         self.default_headers = headers or {}
 
-        logger.info("Запущен сценарий")
+        logger.debug("executor_run_started base_url=%s scenarios=%s", base_url, len(e2e_scenario.scenarios))
         scenarios_results = []
         for scenario in e2e_scenario.scenarios:
             result = await self.run_scenario(scenario)
             scenarios_results.append(result)
-        logger.info("Завершен сценарий")
+        logger.debug("executor_run_completed scenarios=%s", len(scenarios_results))
         return JSONAgentStructured(scenarios=scenarios_results)
 
     async def run(self, base_url: str, test: dict[str, Any], headers: dict[str, str] | None = None) -> dict[str, Any]:
@@ -302,45 +315,8 @@ class TestExecutor(ITestExecutor):
         result = await self.run_e2e(base_url, JSONAgentStructured(**test), headers=headers)
         return result.model_dump()
 
-    # async def run_scenario(self, scenario: Scenario):
-    #     """Выполняет один сценарий теста с учетом зависимостей shared-data."""
-    #     logger.info(f"Запуск цепочки тестов: {scenario.model_dump(exclude={'steps'})}")
-    #     result_steps = []
-
-    #     merged_shared_data = {}
-    #     for dep_name in scenario.depends_on:
-    #         if dep_name not in self.scenario_results:
-    #             logger.warning(
-    #                 f"Зависимый сценарий '{dep_name}' ещё не выполнен или отсутствует. "
-    #                 f"Пропускаем его shared_data."
-    #             )
-    #             continue
-    #         dep_data = self.scenario_results[dep_name].get("shared_data", {})
-    #         merged_shared_data.update(dep_data)
-    #         logger.debug(f"Добавлены данные из '{dep_name}': {dep_data}")
-
-    #     merged_shared_data.update(scenario.shared_data)
-
-    #     self.current_shared_data = merged_shared_data
-    #     logger.debug(f"Итоговый shared_data перед запуском: {self.current_shared_data}")
-
-    #     # self.current_shared_data = dict(scenario.shared_data)
-
-    #     for step in scenario.steps:
-    #         answer = await self.run_step(step)
-    #         result_steps.append(answer)
-
-    #     self.scenario_results[scenario.scenario_name] = {
-    #         "shared_data": self.current_shared_data.copy()
-    #     }
-    #     logger.debug(f"Сценарий '{scenario.scenario_name}' завершён, сохранён shared_data: {self.current_shared_data}")
-
-    #     scenario.steps = result_steps
-    #     return scenario
-
-    
     async def run_scenario(self, scenario: Scenario):
-        logger.info(f"Запуск цепочки тестов: {scenario.model_dump(exclude={'steps'})}")
+        logger.debug("executor_scenario_started scenario=%s steps=%s", scenario.scenario_name, len(scenario.steps))
         result_steps = []
         merged_shared_data = dict(self.global_shared_data)
         
@@ -360,7 +336,7 @@ class TestExecutor(ITestExecutor):
         return scenario
 
     async def run_step(self, step: Step):
-        logger.info(f"Запуск шага: step_order={step.step_order} purpose={step.purpose}")
+        logger.debug("executor_step_started step_order=%s method=%s path=%s", step.step_order, step.method, step.path)
         try:
             method = substitute_placeholders(step.method, self.current_shared_data)
             endpoint = substitute_placeholders(step.path, self.current_shared_data)
@@ -371,7 +347,13 @@ class TestExecutor(ITestExecutor):
             step_headers.update(substitute_placeholders(step.request.headers, self.current_shared_data))
             step_headers = self.prepare_authorization_headers(step_headers)
 
-            logger.info(f"method: {method}, endpoint: {endpoint}, params: {params}, payload: {json_payload}")
+            logger.debug(
+                "executor_request method=%s endpoint=%s params=%s payload=%s",
+                method,
+                endpoint,
+                redact_sensitive(params),
+                redact_sensitive(json_payload),
+            )
             
             answer = await self.http_client.request(
                 method=method, endpoint=endpoint, params=params, json_payload=json_payload, headers=step_headers
@@ -380,13 +362,19 @@ class TestExecutor(ITestExecutor):
             step.response_status_code = answer.status_code
             step.response = response_to_dict(answer)
             
-            logger.info(f":::ANSWER:::\n{step.response}")
+            logger.debug(
+                "executor_response method=%s endpoint=%s status=%s body=%s",
+                method,
+                endpoint,
+                step.response_status_code,
+                redact_sensitive(step.response),
+            )
             self.extract_response_data(step, answer)
             self.extract_auth_tokens(answer)
             return step
             
         except Exception as e:
-            logger.error(f"ERROR IN REQUEST: {e}", exc_info=True)
+            logger.error("executor_request_error step_order=%s path=%s error=%s", step.step_order, step.path, e, exc_info=True)
             step.response_status_code = getattr(e, "status_code", 500)
             step.response = {"error": str(e), "trace": repr(e)}
             return step
@@ -422,40 +410,8 @@ class TestExecutor(ITestExecutor):
             self.current_shared_data.setdefault("token", token)
             self.current_shared_data.setdefault("access_token", token)
             self.current_shared_data.setdefault("auth_token", token)
-            logger.info("Из ответа автоматически извлечен auth token по пути '%s'", path)
+            logger.debug("executor_auth_token_extracted path=%s", path)
             return
-
-    # async def run_step(self, step: Step):
-    #     logger.info(f"Запуск шага: {step.purpose} | {step.method} {step.path}")
-    #     try:
-    #         method = substitute_placeholders(step.method, self.current_shared_data)
-    #         endpoint = substitute_placeholders(step.path, self.current_shared_data)
-    #         params = substitute_placeholders(step.request.query_params, self.current_shared_data)
-    #         json_payload = substitute_placeholders(step.request.body, self.current_shared_data)
-    #         headers = substitute_placeholders(step.request.headers, self.current_shared_data)
-
-    #         logger.info(f"→ {method} {endpoint} | payload: {json_payload}")
-
-    #         answer = await self.http_client.request(
-    #             method=method,
-    #             endpoint=endpoint,
-    #             params=params,
-    #             json_payload=json_payload,
-    #             headers=headers,
-    #         )
-
-    #         self.extract_response_data(step, answer)
-    #         step.response = answer
-    #         return step
-
-    #     except Exception as e:
-    #         logger.error(f"ERROR IN REQUEST to {endpoint}: {e}", exc_info=True)
-    #         step.response = {
-    #             "error": str(e),
-    #             "status_code": 0,
-    #             "raw": None
-    #         }
-    #         return step
 
     def extract_response_data(self, step: Step, answer: Any) -> None:
         """Извлекает значения из ответа шага в shared-data сценария."""
@@ -466,9 +422,7 @@ class TestExecutor(ITestExecutor):
             try:
                 value = get_response_value(answer, response_path)
                 self.current_shared_data[shared_key] = value
-                logger.info(
-                    f"Из ответа извлечено значение: shared_data['{shared_key}'] = {value!r}"
-                )
+                logger.debug("executor_shared_data_extracted key=%s path=%s", shared_key, response_path)
             except Exception as e:
                 logger.warning(
                     f"Не удалось извлечь '{shared_key}' по пути '{response_path}': {e}"

@@ -6,6 +6,8 @@ from src.infrastructure.neuro_clients.result_checker.result_checker import Resul
 from src.application.interfaces.agents import IResultCheckerAgentService
 from langchain_core.messages import HumanMessage
 
+logger = logging.getLogger(__name__)
+
 
 class ResultCheckerAgentService(IResultCheckerAgentService):
     def __init__(self, agent_client: ResultCheckerAgentClient):
@@ -33,7 +35,7 @@ class ResultCheckerAgentService(IResultCheckerAgentService):
     """
 
         try:
-            logging.info("[Checker] Отправка запроса на анализ, attachments=%s", len(file_ids or []))
+            logger.info("result_checker_analyze_started attachments=%s", len(file_ids or []))
 
             raw_response = await self.agent.send_prompt(
                 HumanMessage(
@@ -42,7 +44,7 @@ class ResultCheckerAgentService(IResultCheckerAgentService):
                 )
             )
             
-            logging.info(f"[Checker] Raw ответ получен (длина: {len(raw_response)} символов)")
+            logger.info("result_checker_raw_response_received length=%s", len(raw_response))
 
             raw_response = raw_response.strip()
             if raw_response.startswith("```json"):
@@ -54,23 +56,24 @@ class ResultCheckerAgentService(IResultCheckerAgentService):
 
             analysis = TestAnalysis.model_validate(parsed)
             
-            logging.info(f"[Checker] ✅ Анализ успешно выполнен")
-            logging.info(f"   Success Rate : {analysis.overall_success_rate:.1%}")
-            logging.info(f"   Classification: {analysis.error_classification}")
-            logging.info(f"   Regeneration needed: {analysis.regeneration_needed}")
+            logger.info(
+                "result_checker_analyze_completed success_rate=%.3f classification=%s regeneration_needed=%s",
+                analysis.overall_success_rate,
+                analysis.error_classification,
+                analysis.regeneration_needed,
+            )
 
             if analysis.regeneration_prompt:
-                logging.info(f"   Regeneration prompt length: {len(analysis.regeneration_prompt)}")
+                logger.info("result_checker_regeneration_prompt length=%s", len(analysis.regeneration_prompt))
 
             return analysis
 
         except json.JSONDecodeError as e:
-            logging.error(f"[Checker] JSON Decode Error: {e}")
-            logging.error(f"Raw response was: {raw_response[:500]}...")
+            logger.error("result_checker_json_decode_error error=%s raw_preview=%s", e, raw_response[:500])
         except Exception as e:
-            logging.error(f"[Checker] Validation or other error: {e}", exc_info=True)
+            logger.error("result_checker_validation_error error=%s", e, exc_info=True)
 
-        logging.warning("[Checker] Используем fallback-анализ")
+        logger.warning("result_checker_fallback_analysis")
         return TestAnalysis(
             overall_success_rate=0.0,
             passed_count=0,

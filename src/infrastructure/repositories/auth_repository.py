@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -7,6 +8,8 @@ from jose import JWTError, jwt
 from src.config import config
 from src.application.interfaces.security import IAuthRepository
 from src.infrastructure.utils.passwords import get_password_hash, verify_password
+
+logger = logging.getLogger(__name__)
 
 
 class AuthRepository(IAuthRepository):
@@ -22,7 +25,9 @@ class AuthRepository(IAuthRepository):
         Returns:
             True, если пароль соответствует хэшу.
         """
-        return verify_password(plain_password, hashed_password)
+        verified = verify_password(plain_password, hashed_password)
+        logger.debug("auth_password_verify result=%s", verified)
+        return verified
 
     @staticmethod
     async def verify(password: str, hashed_password: str) -> bool:
@@ -49,7 +54,9 @@ class AuthRepository(IAuthRepository):
         Returns:
             Строка с хэшем пароля.
         """
-        return get_password_hash(password)
+        hashed = get_password_hash(password)
+        logger.debug("auth_password_hash_created")
+        return hashed
 
     @staticmethod
     async def hash(password: str) -> str:
@@ -79,6 +86,7 @@ class AuthRepository(IAuthRepository):
         to_encode = data.copy()
         expire = datetime.now(timezone.utc) + timedelta(hours=3) + expires_delta
         to_encode.update({"exp": expire})
+        logger.debug("auth_access_token_created subject=%s expires_at=%s", data.get("sub"), expire.isoformat())
         return jwt.encode(to_encode, config.SECRET_KEY, algorithm=config.ALGORITHM)
 
     @staticmethod
@@ -99,6 +107,7 @@ class AuthRepository(IAuthRepository):
         if not jti:
             jti = str(uuid.uuid4())
         to_encode.update({"exp": expire, "jti": jti})
+        logger.debug("auth_refresh_token_created subject=%s expires_at=%s jti=%s", data.get("sub"), expire.isoformat(), jti)
         return jwt.encode(to_encode, config.SECRET_KEY, algorithm=config.ALGORITHM)
 
     @staticmethod
@@ -113,6 +122,9 @@ class AuthRepository(IAuthRepository):
             Полезная нагрузка токена.
         """
         try:
-            return jwt.decode(token, config.SECRET_KEY, algorithms=[config.ALGORITHM])
+            payload = jwt.decode(token, config.SECRET_KEY, algorithms=[config.ALGORITHM])
+            logger.debug("auth_token_decoded subject=%s has_jti=%s", payload.get("sub"), "jti" in payload)
+            return payload
         except JWTError:
+            logger.debug("auth_token_decode_failed")
             raise HTTPException(status_code=401, detail="Не валидный токен")

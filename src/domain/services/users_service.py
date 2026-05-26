@@ -77,9 +77,9 @@ class UsersService:
         files_list = await self.files_repository.get_files_by_user(user_id)
         for file in files_list:
             file_key = file.file_key
-            logger.info(f"FOUND FILE_KEY: {file_key}")
+            logger.debug("user_file_raw_fetch file_key=%s", file_key)
             raws_list.append(await self.s3_repository.get_file(file_key))
-        logger.info(f"FOUND RAWS: {raws_list}")
+        logger.info("user_file_raws_loaded user_id=%s files_count=%s", user_id, len(raws_list))
         return raws_list
 
     async def upload_file(self, command: UploadFileCommand):

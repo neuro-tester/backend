@@ -1,4 +1,8 @@
+import logging
+
 from src.application.interfaces.agents import IFlowControlService
+
+logger = logging.getLogger(__name__)
 
 
 class FlowControlService(IFlowControlService):
@@ -13,4 +17,7 @@ class FlowControlService(IFlowControlService):
 
     async def generate(self, prompt_result):
         """Генерирует расширенные потоки."""
-        return await self.generate_flows(prompt_result)
+        logger.info("flow_control_service_started prompt_type=%s", type(prompt_result).__name__)
+        flows = await self.generate_flows(prompt_result)
+        logger.info("flow_control_service_completed flows=%s", len(flows))
+        return flows

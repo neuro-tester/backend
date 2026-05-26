@@ -1,3 +1,4 @@
+import logging
 from typing import Any
 
 from bson import ObjectId
@@ -6,6 +7,8 @@ from pymongo import ReturnDocument
 from src.application.dto.tests import CreateTestData, SavedTest
 from src.application.interfaces.repositories import ITestsRepository
 from src.infrastructure.database.mg_connection import collection
+
+logger = logging.getLogger(__name__)
 
 
 class TestsRepository(ITestsRepository):
@@ -41,6 +44,7 @@ class TestsRepository(ITestsRepository):
         """
         cursor = collection.find({"user_id": user_id})
         documents = await cursor.to_list(length=None)
+        logger.debug("mongo_tests_get_by_user user_id=%s count=%s", user_id, len(documents))
         return [TestsRepository._to_saved_test(document) for document in documents]
 
     @staticmethod
@@ -68,11 +72,14 @@ class TestsRepository(ITestsRepository):
             Найденный сохраненный тест или None, если ObjectId некорректен либо документ отсутствует.
         """
         if not ObjectId.is_valid(test_id):
+            logger.debug("mongo_test_get_invalid_id test_id=%s", test_id)
             return None
         document = await collection.find_one({"_id": ObjectId(test_id)})
 
         if document is not None:
+            logger.debug("mongo_test_get_found test_id=%s", test_id)
             return TestsRepository._to_saved_test(document)
+        logger.debug("mongo_test_get_missing test_id=%s", test_id)
         return None
 
     @staticmethod
@@ -93,6 +100,7 @@ class TestsRepository(ITestsRepository):
         }
         result = await collection.insert_one(document)
         created_document = await collection.find_one({"_id": result.inserted_id})
+        logger.debug("mongo_test_create inserted_id=%s user_id=%s", result.inserted_id, test_data.user_id)
         return TestsRepository._to_saved_test(created_document)
 
     # @staticmethod
@@ -134,6 +142,7 @@ class TestsRepository(ITestsRepository):
             Обновленный сохраненный тест или None, если ObjectId некорректен либо документ отсутствует.
         """
         if not ObjectId.is_valid(test_id):
+            logger.debug("mongo_test_update_invalid_id test_id=%s", test_id)
             return None
 
         await collection.update_one(
@@ -146,7 +155,9 @@ class TestsRepository(ITestsRepository):
 
         updated_document = await collection.find_one({"_id": ObjectId(test_id)})
         if updated_document is not None:
+            logger.debug("mongo_test_update_found test_id=%s", test_id)
             return TestsRepository._to_saved_test(updated_document)
+        logger.debug("mongo_test_update_missing test_id=%s", test_id)
         return None
 
     @staticmethod
@@ -162,6 +173,7 @@ class TestsRepository(ITestsRepository):
             Сохраненный тест с обновленным названием или None, если ObjectId некорректен либо документ отсутствует.
         """
         if not ObjectId.is_valid(test_id):
+            logger.debug("mongo_test_rename_invalid_id test_id=%s", test_id)
             return None
 
         await collection.update_one(
@@ -172,7 +184,9 @@ class TestsRepository(ITestsRepository):
         updated_document = await collection.find_one({"_id": ObjectId(test_id)})
 
         if updated_document is not None:
+            logger.debug("mongo_test_rename_found test_id=%s", test_id)
             return TestsRepository._to_saved_test(updated_document)
+        logger.debug("mongo_test_rename_missing test_id=%s", test_id)
         return None
 
     @staticmethod
@@ -187,18 +201,22 @@ class TestsRepository(ITestsRepository):
             Удаленный сохраненный тест или None, если ObjectId некорректен либо документ отсутствует.
         """
         if not ObjectId.is_valid(test_id):
+            logger.debug("mongo_test_delete_invalid_id test_id=%s", test_id)
             return None
 
         deleted_document = await collection.find_one({"_id": ObjectId(test_id)})
         await collection.delete_one({"_id": ObjectId(test_id)})
         if deleted_document is not None:
+            logger.debug("mongo_test_delete_found test_id=%s", test_id)
             return TestsRepository._to_saved_test(deleted_document)
+        logger.debug("mongo_test_delete_missing test_id=%s", test_id)
         return None
     
     @staticmethod
     async def update_execution_result(test_id: str, execution_result: dict) -> SavedTest | None:
         """Сохраняет результат выполнения теста."""
         if not ObjectId.is_valid(test_id):
+            logger.debug("mongo_test_update_invalid_id test_id=%s", test_id)
             return None
 
         updated_document = await collection.find_one_and_update(
@@ -207,5 +225,7 @@ class TestsRepository(ITestsRepository):
             return_document=ReturnDocument.AFTER,
         )
         if updated_document is not None:
+            logger.debug("mongo_test_update_found test_id=%s", test_id)
             return TestsRepository._to_saved_test(updated_document)
+        logger.debug("mongo_test_update_missing test_id=%s", test_id)
         return None

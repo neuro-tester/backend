@@ -35,6 +35,7 @@ class CreateAccessRequestUseCase:
         Returns:
             Созданная заявка.
         """
+        logger.info("access_request_create_started email=%s company=%s format=%s", command.email, command.company, command.format)
         created = await self.access_requests.create(
             AccessRequestCreateData(
                 name=command.name,
@@ -50,6 +51,7 @@ class CreateAccessRequestUseCase:
                 await self.notifications.send_access_request_created(created)
             except Exception:
                 logger.exception("Failed to send Telegram notification for access request %s", created.id)
+        logger.info("access_request_create_completed request_id=%s email=%s", created.id, created.email)
         return created
 
 
@@ -64,7 +66,9 @@ class GetAccessRequestsUseCase:
         Returns:
             Список заявок.
         """
-        return await self.access_requests.get_all()
+        requests = await self.access_requests.get_all()
+        logger.info("access_requests_list_completed count=%s", len(requests))
+        return requests
 
 
 class GetAccessRequestUseCase:
@@ -83,7 +87,9 @@ class GetAccessRequestUseCase:
         """
         request = await self.access_requests.get_by_id(request_id)
         if not request:
+            logger.info("access_request_get_not_found request_id=%s", request_id)
             raise NotFoundError("Access request not found")
+        logger.info("access_request_get_completed request_id=%s", request_id)
         return request
 
 
@@ -101,6 +107,7 @@ class UpdateAccessRequestUseCase:
         Returns:
             Актуальная заявка.
         """
+        logger.info("access_request_update_started request_id=%s", command.request_id)
         request = await self.access_requests.update(
             command.request_id,
             AccessRequestUpdateData(
@@ -115,7 +122,9 @@ class UpdateAccessRequestUseCase:
             ),
         )
         if not request:
+            logger.info("access_request_update_not_found request_id=%s", command.request_id)
             raise NotFoundError("Access request not found")
+        logger.info("access_request_update_completed request_id=%s", command.request_id)
         return request
 
 
@@ -133,12 +142,15 @@ class UpdateAccessRequestStatusUseCase:
         Returns:
             Актуальная заявка.
         """
+        logger.info("access_request_status_update_started request_id=%s status=%s", command.request_id, command.status)
         request = await self.access_requests.update(
             command.request_id,
             AccessRequestUpdateData(status=command.status),
         )
         if not request:
+            logger.info("access_request_status_update_not_found request_id=%s", command.request_id)
             raise NotFoundError("Access request not found")
+        logger.info("access_request_status_update_completed request_id=%s status=%s", command.request_id, command.status)
         return request
 
 
@@ -156,10 +168,13 @@ class UpdateAccessRequestAdminCommentUseCase:
         Returns:
             Актуальная заявка.
         """
+        logger.info("access_request_admin_comment_update_started request_id=%s", command.request_id)
         request = await self.access_requests.update(
             command.request_id,
             AccessRequestUpdateData(admin_comment=command.admin_comment),
         )
         if not request:
+            logger.info("access_request_admin_comment_update_not_found request_id=%s", command.request_id)
             raise NotFoundError("Access request not found")
+        logger.info("access_request_admin_comment_update_completed request_id=%s", command.request_id)
         return request

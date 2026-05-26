@@ -1,10 +1,13 @@
 import json
+import logging
 
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
 
 from src.config import config
 from src.infrastructure.neuro_clients.gigachat_factory import create_gigachat_embeddings
+
+logger = logging.getLogger(__name__)
 
 
 class RetrievalModelClient:
@@ -50,6 +53,7 @@ class RetrievalModelClient:
     async def build_model(self, files: list):
         """Создает retrieval-модель для поиска по документам."""
         documents = []
+        logger.debug("retrieval_build_started files=%s", len(files))
 
         for file_content in files:
             json_data = json.loads(file_content)
@@ -67,6 +71,7 @@ class RetrievalModelClient:
                     )
                     documents.append(doc)
 
+        logger.debug("retrieval_documents_prepared documents=%s", len(documents))
         self.vectorstore = Chroma.from_documents(
             documents,
             embedding=create_gigachat_embeddings(
@@ -74,9 +79,12 @@ class RetrievalModelClient:
                 credentials=config.EMB_TOKEN
             )
         )
+        logger.debug("retrieval_build_completed documents=%s", len(documents))
 
     async def get_model(self):
         """Возвращает инициализированную retrieval-модель."""
         if not self.vectorstore:
+            logger.debug("retrieval_get_model_failed reason=not_built")
             raise NotImplementedError("Не вызван build_model()")
+        logger.debug("retrieval_get_model_completed k=%s", 8)
         return self.vectorstore.as_retriever(search_kwargs={"k": 8})

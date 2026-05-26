@@ -1,3 +1,4 @@
+import logging
 from dataclasses import asdict
 
 from sqlalchemy import insert, select, update
@@ -7,6 +8,8 @@ from src.application.dto.access_requests import AccessRequestCreateData, AccessR
 from src.application.interfaces.repositories import IAccessRequestsRepository
 from src.infrastructure.database import AccessRequests
 from src.infrastructure.database.session_manager import database_manager
+
+logger = logging.getLogger(__name__)
 
 
 class AccessRequestsRepository(IAccessRequestsRepository):
@@ -46,7 +49,9 @@ class AccessRequestsRepository(IAccessRequestsRepository):
             .returning(AccessRequests)
         )
         await session.commit()
-        return AccessRequestsRepository._to_access_request_data(result.scalar_one())
+        created = result.scalar_one()
+        logger.debug("postgres_access_request_create request_id=%s email=%s", created.id, created.email)
+        return AccessRequestsRepository._to_access_request_data(created)
 
     @staticmethod
     @database_manager
@@ -64,7 +69,9 @@ class AccessRequestsRepository(IAccessRequestsRepository):
             select(AccessRequests)
             .order_by(AccessRequests.created_at.desc())
         )
-        return [AccessRequestsRepository._to_access_request_data(request) for request in result.scalars().all()]
+        rows = result.scalars().all()
+        logger.debug("postgres_access_requests_get_all count=%s", len(rows))
+        return [AccessRequestsRepository._to_access_request_data(request) for request in rows]
 
     @staticmethod
     @database_manager
@@ -84,7 +91,9 @@ class AccessRequestsRepository(IAccessRequestsRepository):
             .where(AccessRequests.id == request_id)
         )
         if request := result.scalar_one_or_none():
+            logger.debug("postgres_access_request_get_found request_id=%s", request_id)
             return AccessRequestsRepository._to_access_request_data(request)
+        logger.debug("postgres_access_request_get_missing request_id=%s", request_id)
         return None
 
     @staticmethod
@@ -107,8 +116,10 @@ class AccessRequestsRepository(IAccessRequestsRepository):
         """
         values = {key: value for key, value in asdict(request).items() if value is not None}
         if not values:
+            logger.debug("postgres_access_request_update_noop request_id=%s", request_id)
             return await AccessRequestsRepository.get_by_id(request_id)
 
+        logger.debug("postgres_access_request_update request_id=%s fields=%s", request_id, sorted(values.keys()))
         result = await session.execute(
             update(AccessRequests)
             .values(**values)
@@ -117,5 +128,7 @@ class AccessRequestsRepository(IAccessRequestsRepository):
         )
         await session.commit()
         if updated_request := result.scalar_one_or_none():
+            logger.debug("postgres_access_request_update_found request_id=%s", request_id)
             return AccessRequestsRepository._to_access_request_data(updated_request)
+        logger.debug("postgres_access_request_update_missing request_id=%s", request_id)
         return None

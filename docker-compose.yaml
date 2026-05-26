@@ -1,19 +1,44 @@
+x-json-logging: &json-logging
+  driver: json-file
+  options:
+    labels: "com.docker.compose.service,com.docker.compose.project"
+    env: "SERVICE_NAME,CONTAINER_NAME"
+
 services:
   api:
     build: .
     container_name: "iat-api"
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8001:8001"
     environment:
       AGENT_LLM_PROVIDER: ${AGENT_LLM_PROVIDER:-gigachat}
+      SERVICE_NAME: api
+      CONTAINER_NAME: iat-api
+      APP_PORT: ${APP_PORT:-8001}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      INFRA_LOG_LEVEL: ${INFRA_LOG_LEVEL:-DEBUG}
+      NOTIFICATION_LOG_LEVEL: ${NOTIFICATION_LOG_LEVEL:-INFO}
       REDIS_DSN: ${REDIS_DSN:-redis://redis:6379}
-      RATE_LIMIT_REQUESTS: ${RATE_LIMIT_REQUESTS:-120}
-      RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-60}
+      RATE_LIMIT_REQUESTS: ${RATE_LIMIT_REQUESTS:-50}
+      RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-30}
+      RATE_LIMIT_AUTH_REQUESTS: ${RATE_LIMIT_AUTH_REQUESTS:-10}
+      RATE_LIMIT_AUTH_WINDOW_SECONDS: ${RATE_LIMIT_AUTH_WINDOW_SECONDS:-60}
+      RATE_LIMIT_GENERATION_REQUESTS: ${RATE_LIMIT_GENERATION_REQUESTS:-5}
+      RATE_LIMIT_GENERATION_WINDOW_SECONDS: ${RATE_LIMIT_GENERATION_WINDOW_SECONDS:-300}
+      RATE_LIMIT_EXECUTOR_REQUESTS: ${RATE_LIMIT_EXECUTOR_REQUESTS:-10}
+      RATE_LIMIT_EXECUTOR_WINDOW_SECONDS: ${RATE_LIMIT_EXECUTOR_WINDOW_SECONDS:-300}
+      REQUEST_MAX_BODY_SIZE_BYTES: ${REQUEST_MAX_BODY_SIZE_BYTES:-10485760}
+      UPLOAD_MAX_FILE_SIZE_BYTES: ${UPLOAD_MAX_FILE_SIZE_BYTES:-10485760}
+      REQUEST_TIMEOUT_SECONDS: ${REQUEST_TIMEOUT_SECONDS:-180}
+      GENERATION_REQUEST_TIMEOUT_SECONDS: ${GENERATION_REQUEST_TIMEOUT_SECONDS:-900}
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-true}
+      EXECUTOR_ALLOW_PRIVATE_BASE_URLS: ${EXECUTOR_ALLOW_PRIVATE_BASE_URLS:-false}
       AGENT_LLM_TEMPERATURE: ${AGENT_LLM_TEMPERATURE:-0.4}
+      AGENT_LLM_TIMEOUT_SECONDS: ${AGENT_LLM_TIMEOUT_SECONDS:-900}
       AGENT_LLM_MAX_TOKENS: ${AGENT_LLM_MAX_TOKENS:-16000}
       CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-http://localhost:5175,http://127.0.0.1:5175,http://localhost:5173,http://127.0.0.1:5173}
       CORS_ALLOW_ORIGIN_REGEX: ${CORS_ALLOW_ORIGIN_REGEX:-https?://(localhost|127\.0\.0\.1)(:\d+)?}
-      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
       AUTH_COOKIE_SAMESITE: ${AUTH_COOKIE_SAMESITE:-lax}
       AUTH_COOKIE_DOMAIN: ${AUTH_COOKIE_DOMAIN:-}
       TG_BOT_TOKEN: ${TG_BOT_TOKEN:-unset}
@@ -29,6 +54,7 @@ services:
     networks:
       - internal
     restart: unless-stopped
+    logging: *json-logging
 
 #  ollama:
 #    image: ollama/ollama:latest
@@ -65,12 +91,13 @@ services:
     networks:
       - internal
     restart: unless-stopped
+    logging: *json-logging
 
   prometheus:
     image: prom/prometheus:latest
     container_name: "prometheus"
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     depends_on:
@@ -80,6 +107,7 @@ services:
     networks:
       - internal
     restart: unless-stopped
+    logging: *json-logging
 
   node-exporter:
     image: prom/node-exporter:latest
@@ -92,6 +120,7 @@ services:
     networks:
       - internal
     restart: unless-stopped
+    logging: *json-logging
 
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:latest
@@ -106,23 +135,58 @@ services:
     networks:
       - internal
     restart: unless-stopped
+    logging: *json-logging
 
   grafana:
     image: grafana/grafana:latest
     container_name: "grafana"
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SERVER_DOMAIN: ${GRAFANA_SERVER_DOMAIN:-inapt.alekhin.moscow}
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-https://inapt.alekhin.moscow/grafana/}
+      GF_SERVER_SERVE_FROM_SUB_PATH: ${GRAFANA_SERVE_FROM_SUB_PATH:-true}
     volumes:
       - grafana-data:/var/lib/grafana
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
     depends_on:
       - prometheus
+      - loki
     networks:
       - internal
     restart: unless-stopped
+    logging: *json-logging
+
+  loki:
+    image: grafana/loki:2.9.8
+    container_name: "loki"
+    command: ["-config.file=/etc/loki/loki.yml"]
+    ports:
+      - "127.0.0.1:3100:3100"
+    volumes:
+      - ./observability/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+    networks:
+      - internal
+    restart: unless-stopped
+    logging: *json-logging
+
+  promtail:
+    image: grafana/promtail:2.9.8
+    container_name: "promtail"
+    command: ["-config.file=/etc/promtail/promtail.yml"]
+    volumes:
+      - ./observability/promtail.yml:/etc/promtail/promtail.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
+    networks:
+      - internal
+    restart: unless-stopped
+    logging: *json-logging
 
 networks:
   internal:
@@ -131,3 +195,4 @@ networks:
 volumes:
   ollama:
   grafana-data:
+  loki-data:

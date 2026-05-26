@@ -1,9 +1,12 @@
+import logging
 import uuid
 from io import BytesIO
 from typing import BinaryIO
 
 from src.application.interfaces.storage import IS3Repository
 from src.infrastructure.database.s3_connection import get_s3_client
+
+logger = logging.getLogger(__name__)
 
 
 class S3Repository(IS3Repository):
@@ -50,7 +53,9 @@ class S3Repository(IS3Repository):
             file.seek(0)
 
             # Загружаем файл
+            logger.debug("s3_upload_started bucket=%s key=%s content_type=%s size=%s", self.BUCKET_NAME, file_key, content_type, size)
             await s3_client.upload_fileobj(file, self.BUCKET_NAME, file_key)
+            logger.debug("s3_upload_completed bucket=%s key=%s", self.BUCKET_NAME, file_key)
 
             return {
                 "strict_url": f"s3://{self.BUCKET_NAME}/{file_key}",
@@ -101,10 +106,12 @@ class S3Repository(IS3Repository):
         async for s3_client in get_s3_client():
             buffer.seek(0)
 
+            logger.debug("s3_upload_buffer_started bucket=%s key=%s", self.BUCKET_NAME, file_key)
             await s3_client.upload_fileobj(buffer, self.BUCKET_NAME, file_key)
 
             # Генерация временной ссылки для доступа
             file_url = await self.generate_presigned_url(s3_client, file_key)
+            logger.debug("s3_upload_buffer_completed bucket=%s key=%s", self.BUCKET_NAME, file_key)
 
             # Возвращаем метаданные
             return {
@@ -123,8 +130,10 @@ class S3Repository(IS3Repository):
             Байтовое содержимое файла.
         """
         async for s3_client in get_s3_client():
+            logger.debug("s3_get_object_started bucket=%s key=%s", self.BUCKET_NAME, file_key)
             response = await s3_client.get_object(Bucket=self.BUCKET_NAME, Key=file_key)
             file_bytes = await response['Body'].read()
+            logger.debug("s3_get_object_completed bucket=%s key=%s size=%s", self.BUCKET_NAME, file_key, len(file_bytes))
             return file_bytes
 
     async def download(self, file_key: str) -> bytes:
@@ -151,6 +160,7 @@ class S3Repository(IS3Repository):
             Presigned URL для чтения объекта.
         """
         async for s3_client in get_s3_client():
+            logger.debug("s3_generate_url bucket=%s key=%s expiration=%s", self.BUCKET_NAME, file_key, expiration)
             return await s3_client.generate_presigned_url(
                 "get_object",
                 Params={"Bucket": self.BUCKET_NAME, "Key": file_key}
@@ -184,7 +194,9 @@ class S3Repository(IS3Repository):
             None.
         """
         async for s3_client in get_s3_client():
+            logger.debug("s3_delete_started bucket=%s key=%s", self.BUCKET_NAME, file_key)
             await s3_client.delete_object(Bucket=self.BUCKET_NAME, Key=file_key)
+            logger.debug("s3_delete_completed bucket=%s key=%s", self.BUCKET_NAME, file_key)
 
     async def delete(self, file_key: str) -> None:
         """

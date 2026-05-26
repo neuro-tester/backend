@@ -8,7 +8,13 @@ from starlette.middleware.cors import CORSMiddleware
 
 from src.config import config
 from src.presentation.api import base_router
-from src.presentation.api.middlewares.rate_limiter import RedisRateLimitMiddleware
+from src.presentation.api.middlewares.rate_limiter import RedisRateLimitMiddleware, normalized_path
+from src.presentation.api.middlewares.security import (
+    RequestLoggingMiddleware,
+    RequestSizeLimitMiddleware,
+    RequestTimeoutMiddleware,
+    SecurityHeadersMiddleware,
+)
 from src.presentation.lifespan.app_exceptions import app_exception_handler, is_allowed_cors_origin
 from src.presentation.lifespan.lifespan import lifespan
 
@@ -26,7 +32,10 @@ HTTP_REQUEST_DURATION_SECONDS = Histogram(
 
 class AppCreator:
     def __init__(self):
-        self.app = FastAPI(lifespan=lifespan)
+        self.app = FastAPI(
+            lifespan=lifespan,
+            root_path="/api",
+        )
 
     def register_cors_middleware(self):
         """Регистрирует CORS middleware в приложении FastAPI."""
@@ -61,6 +70,14 @@ class AppCreator:
         self.app.add_middleware(RedisRateLimitMiddleware)
         return self
 
+    def register_security_middleware(self):
+        """Регистрирует базовые защитные middleware."""
+        self.app.add_middleware(RequestTimeoutMiddleware)
+        self.app.add_middleware(RequestSizeLimitMiddleware)
+        self.app.add_middleware(SecurityHeadersMiddleware)
+        self.app.add_middleware(RequestLoggingMiddleware)
+        return self
+
     def register_metrics(self):
         """Регистрирует endpoint Prometheus metrics."""
         @self.app.get("/metrics", include_in_schema=False)
@@ -69,14 +86,15 @@ class AppCreator:
 
         @self.app.middleware("http")
         async def metrics_middleware(request: Request, call_next):
-            if request.url.path == "/metrics":
+            path = normalized_path(request)
+            if path == "/metrics":
                 return await call_next(request)
 
             start_time = time.perf_counter()
             response = await call_next(request)
             duration = time.perf_counter() - start_time
             route = request.scope.get("route")
-            handler = getattr(route, "path", request.url.path)
+            handler = getattr(route, "path", path)
             status = f"{response.status_code // 100}xx"
 
             HTTP_REQUESTS_TOTAL.labels(

@@ -1,7 +1,10 @@
+import logging
 from typing import Any
 
 from src.application.dto.tests import CreateTestData, SavedTest
 from src.infrastructure.repositories.tests_repository import TestsRepository
+
+logger = logging.getLogger(__name__)
 
 
 class TestsService:
@@ -20,6 +23,7 @@ class TestsService:
         Returns:
             Созданный сохраненный тестовый сценарий.
         """
+        logger.info("domain_test_create user_id=%s test_name=%s", test_data.user_id, test_data.test_name)
         return await self.repository.create(test_data)
 
     async def get_by_user(self, user_id: int) -> list[SavedTest]:
@@ -32,7 +36,9 @@ class TestsService:
         Returns:
             Список сохраненных тестовых сценариев пользователя.
         """
-        return await self.repository.get_by_user(user_id)
+        tests = await self.repository.get_by_user(user_id)
+        logger.info("domain_tests_by_user user_id=%s count=%s", user_id, len(tests))
+        return tests
 
     async def get_by_id(self, test_id: str) -> SavedTest | None:
         """
@@ -44,7 +50,9 @@ class TestsService:
         Returns:
             Найденный тестовый сценарий или None, если он отсутствует.
         """
-        return await self.repository.get(test_id)
+        test = await self.repository.get(test_id)
+        logger.info("domain_test_by_id test_id=%s found=%s", test_id, test is not None)
+        return test
 
     async def update_by_id(self, test_id: str, test: dict[str, Any]) -> SavedTest | None:
         """
@@ -57,6 +65,7 @@ class TestsService:
         Returns:
             Обновленный тестовый сценарий или None, если он не найден.
         """
+        logger.info("domain_test_update test_id=%s", test_id)
         return await self.repository.update(test_id, test)
 
     async def rename_by_id(self, test_id: str, test_name: str) -> SavedTest | None:
@@ -70,6 +79,7 @@ class TestsService:
         Returns:
             Тестовый сценарий с обновленным названием или None, если он не найден.
         """
+        logger.info("domain_test_rename test_id=%s", test_id)
         return await self.repository.rename(test_id, test_name)
 
     async def delete_by_id(self, test_id: str) -> SavedTest | None:
@@ -82,4 +92,5 @@ class TestsService:
         Returns:
             Удаленный тестовый сценарий или None, если он не найден.
         """
+        logger.info("domain_test_delete test_id=%s", test_id)
         return await self.repository.delete(test_id)

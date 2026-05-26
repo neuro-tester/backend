@@ -1,7 +1,11 @@
+import logging
+
 from langchain_core.messages import HumanMessage
 
 from src.application.interfaces.agents import IPromptAgentService
 from src.infrastructure.neuro_clients.promt_agent.prompt_agent import PromptAgentClient
+
+logger = logging.getLogger(__name__)
 
 
 class PromptAgentService(IPromptAgentService):
@@ -21,4 +25,8 @@ class PromptAgentService(IPromptAgentService):
 
     async def generate(self, prompt: str, file_ids: list[str]):
         """Формирует первичные идеи сценариев."""
-        return await self.prompt(prompt, file_ids)
+        logger.info("prompt_agent_service_started prompt_length=%s attachments=%s", len(prompt), len(file_ids))
+        result = await self.prompt(prompt, file_ids)
+        scenarios = getattr(result, "scenarios", [])
+        logger.info("prompt_agent_service_completed scenarios=%s", len(scenarios or []))
+        return result

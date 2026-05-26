@@ -35,6 +35,7 @@ class JsonAgentClient:
 
     async def send_prompt(self, message: HumanMessage):
         """Отправляет промт в LLM-агента и возвращает структурированный ответ в виде JSON-тестов, соответствующий схеме JSONAgentStructured."""
+        logger.debug("json_agent_started prompt_length=%s", len(message.content))
 
         prompt = ChatPromptTemplate.from_messages([
             self.system_message,
@@ -48,7 +49,10 @@ class JsonAgentClient:
                 "format_instructions": str(self.parser.get_format_instructions())
             }
         )
-        return await self._parse_or_repair_response(response.content, message.content)
+        logger.debug("json_agent_raw_response_received length=%s", len(response.content))
+        parsed = await self._parse_or_repair_response(response.content, message.content)
+        logger.debug("json_agent_completed scenarios=%s", len(parsed.scenarios))
+        return parsed
 
     @staticmethod
     def _strip_markdown_fence(content: str) -> str:
@@ -103,6 +107,7 @@ class JsonAgentClient:
     @classmethod
     def _loads_json_agent_content(cls, content: str) -> object:
         candidate = cls._extract_json_candidate(content)
+        logger.debug("json_agent_candidate_extracted length=%s", len(candidate))
         try:
             return json.loads(candidate)
         except JSONDecodeError as error:
@@ -164,6 +169,7 @@ class JsonAgentClient:
                     "format_instructions": str(self.parser.get_format_instructions()),
                 }
             )
+            logger.debug("json_agent_repair_response_received length=%s", len(repaired_response.content))
             return self._parse_json_agent_content(repaired_response.content)
         except Exception as repair_error:
             logger.error("Failed to repair JSON-agent response: %s", repair_error)
@@ -190,6 +196,7 @@ class JsonAgentClient:
                     "format_instructions": str(self.parser.get_format_instructions()),
                 }
             )
+            logger.debug("json_agent_compact_response_received length=%s", len(compact_response.content))
             return self._parse_json_agent_content(compact_response.content)
         except Exception as retry_error:
             logger.error("Failed to regenerate compact JSON-agent response: %s", retry_error)

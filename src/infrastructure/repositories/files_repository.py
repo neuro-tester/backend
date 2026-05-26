@@ -1,9 +1,13 @@
+import logging
+
 from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.application.dto.files import StoredFile
 from src.infrastructure.database import Files
 from src.infrastructure.database.session_manager import database_manager
+
+logger = logging.getLogger(__name__)
 
 
 class FilesRepository:
@@ -65,7 +69,9 @@ class FilesRepository:
         )
         await session.commit()
         if file := result.scalar_one_or_none():
+            logger.debug("postgres_file_save user_id=%s file_id=%s file_key=%s", user_id, file.id, file_key)
             return FilesRepository._to_stored_file(file)
+        logger.debug("postgres_file_save_missing_return user_id=%s file_key=%s", user_id, file_key)
         return None
 
     @staticmethod
@@ -85,7 +91,9 @@ class FilesRepository:
             select(Files)
             .where(Files.user_id == user_id)
         )
-        return [FilesRepository._to_stored_file(file) for file in result.scalars().all()]
+        rows = result.scalars().all()
+        logger.debug("postgres_files_get_by_user user_id=%s count=%s", user_id, len(rows))
+        return [FilesRepository._to_stored_file(file) for file in rows]
 
     @staticmethod
     async def get_by_user_id(user_id: int) -> list[StoredFile]:
@@ -118,7 +126,9 @@ class FilesRepository:
             .where(Files.file_key == file_key)
         )
         if file := result.scalar_one_or_none():
+            logger.debug("postgres_file_get_found file_key=%s file_id=%s", file_key, file.id)
             return FilesRepository._to_stored_file(file)
+        logger.debug("postgres_file_get_missing file_key=%s", file_key)
         return None
 
     @staticmethod
@@ -176,7 +186,9 @@ class FilesRepository:
         )
         await session.commit()
         if file := result.scalar_one_or_none():
+            logger.debug("postgres_file_delete_found file_key=%s file_id=%s", file_key, file.id)
             return FilesRepository._to_stored_file(file)
+        logger.debug("postgres_file_delete_missing file_key=%s", file_key)
         return None
 
     @staticmethod

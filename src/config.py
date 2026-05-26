@@ -22,11 +22,26 @@ class Config(Settings):
     ALGORITHM: str = Field(default="HS256")
 
     APP_HOST: str = Field(default="0.0.0.0")
-    APP_PORT: int = Field(default=8000)
+    APP_PORT: int = Field(default=8001)
+    LOG_LEVEL: str = Field(default="INFO")
+    INFRA_LOG_LEVEL: str = Field(default="DEBUG")
+    NOTIFICATION_LOG_LEVEL: str = Field(default="INFO")
 
     REDIS_DSN: str = Field(default="redis://redis:6379")
     RATE_LIMIT_REQUESTS: int = Field(default=120)
     RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60)
+    RATE_LIMIT_AUTH_REQUESTS: int = Field(default=10)
+    RATE_LIMIT_AUTH_WINDOW_SECONDS: int = Field(default=60)
+    RATE_LIMIT_GENERATION_REQUESTS: int = Field(default=5)
+    RATE_LIMIT_GENERATION_WINDOW_SECONDS: int = Field(default=300)
+    RATE_LIMIT_EXECUTOR_REQUESTS: int = Field(default=10)
+    RATE_LIMIT_EXECUTOR_WINDOW_SECONDS: int = Field(default=300)
+    REQUEST_MAX_BODY_SIZE_BYTES: int = Field(default=10 * 1024 * 1024)
+    UPLOAD_MAX_FILE_SIZE_BYTES: int = Field(default=10 * 1024 * 1024)
+    REQUEST_TIMEOUT_SECONDS: float = Field(default=180.0)
+    GENERATION_REQUEST_TIMEOUT_SECONDS: float = Field(default=900.0)
+    TRUST_PROXY_HEADERS: bool = Field(default=True)
+    EXECUTOR_ALLOW_PRIVATE_BASE_URLS: bool = Field(default=False)
     CORS_ALLOW_ORIGINS: str = Field(
         default="http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173"
     )
@@ -34,7 +49,7 @@ class Config(Settings):
 
     AUTH_ACCESS_COOKIE_NAME: str = Field(default="access_token")
     AUTH_REFRESH_COOKIE_NAME: str = Field(default="refresh_token")
-    AUTH_COOKIE_SECURE: bool = Field(default=False)
+    AUTH_COOKIE_SECURE: bool = Field(default=True)
     AUTH_COOKIE_SAMESITE: str = Field(default="lax")
     AUTH_COOKIE_DOMAIN: str | None = Field(default=None)
     AUTH_ACCESS_COOKIE_MAX_AGE_SECONDS: int = Field(default=60 * 60)
@@ -42,7 +57,7 @@ class Config(Settings):
 
     AGENT_LLM_PROVIDER: str = Field(default="gigachat")  # gigachat | ollama
     AGENT_LLM_TEMPERATURE: float = Field(default=0.4)
-    AGENT_LLM_TIMEOUT_SECONDS: float = Field(default=660.0)
+    AGENT_LLM_TIMEOUT_SECONDS: float = Field(default=900.0)
     AGENT_LLM_MAX_TOKENS: int = Field(default=16000)
 
     OLLAMA_BASE_URL: str = Field(default="http://ollama:11434")

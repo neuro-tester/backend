@@ -1,6 +1,10 @@
+import logging
+
 import httpx
 from pydantic import BaseModel
 from starlette.datastructures import Headers
+
+logger = logging.getLogger(__name__)
 
 
 class HTTPClient:
@@ -57,10 +61,20 @@ class HTTPClient:
             response = await self.client.request(**request_args)
             return response
         except httpx.RequestError as exc:
-            print(f"Ошибка при запросе {exc.request.url!r}: {exc}")
+            logger.warning(
+                "target_request_error method=%s url=%s error=%s",
+                exc.request.method,
+                exc.request.url,
+                exc.__class__.__name__,
+            )
             raise exc
         except httpx.HTTPStatusError as exc:
-            print(f"HTTP статус {exc.response.status_code} для запроса {exc.request.url!r}")
+            logger.debug(
+                "target_http_status method=%s url=%s status=%s",
+                exc.request.method,
+                exc.request.url,
+                exc.response.status_code,
+            )
             return exc.response
 
     async def get(self, endpoint: str, *, params=None, json_payload: dict | BaseModel = None, files=None,

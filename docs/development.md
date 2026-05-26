@@ -1,0 +1,256 @@
+# Разработка и эксплуатационные команды
+
+Документ описывает локальную разработку, проверки и типовые команды обслуживания.
+
+## Требования
+
+Основные зависимости:
+
+- Python 3.12;
+- Docker и Docker Compose;
+- PostgreSQL;
+- MongoDB;
+- Redis;
+- S3-совместимое хранилище;
+- GigaChat credentials или Ollama.
+
+В Docker-режиме инфраструктура запускается через `docker-compose.yaml`.
+
+## Локальный запуск через Docker Compose
+
+Полный старт:
+
+```bash
+docker compose up -d --build
+```
+
+Пересобрать только API:
+
+```bash
+docker compose up -d --build api
+```
+
+Перезапустить observability без билда:
+
+```bash
+docker compose up -d loki promtail grafana prometheus
+```
+
+Пересоздать контейнеры при изменении Docker logging options:
+
+```bash
+docker compose up -d --no-build --force-recreate api promtail grafana
+```
+
+## Проверки перед деплоем
+
+Проверить синтаксис Python без записи `.pyc`:
+
+```bash
+python -B -c "import ast, pathlib; [ast.parse(p.read_text(encoding='utf-8')) for p in pathlib.Path('src').rglob('*.py')]; print('AST OK')"
+```
+
+Проверить compose:
+
+```bash
+docker compose config --quiet
+```
+
+Проверить API:
+
+```bash
+curl -I http://127.0.0.1:8001/docs
+curl http://127.0.0.1:8001/metrics
+```
+
+Проверить Loki:
+
+```bash
+curl http://127.0.0.1:3100/ready
+curl http://127.0.0.1:3100/loki/api/v1/labels
+```
+
+Проверить Grafana:
+
+```bash
+curl http://127.0.0.1:3000/api/health
+```
+
+## Структура проекта
+
+```text
+src/
+  application/
+    common/          исключения
+    dto/             DTO между слоями
+    interfaces/      порты приложения
+    services_agents/ application wrappers над агентами
+    use_cases/       бизнес-сценарии приложения
+  domain/
+    entities/        доменные сущности
+    services/        доменные сервисы
+  infrastructure/
+    database/        подключения к PostgreSQL, MongoDB, S3
+    http_client/     executor и HTTP-клиент
+    neuro_clients/   LLM-клиенты
+    notifications/   Telegram
+    repositories/    реализации репозиториев
+    utils/           утилиты
+  presentation/
+    api/             routes, dependencies, middlewares
+    lifespan/        создание приложения и lifecycle
+    schemas/         API schemas
+```
+
+## Стиль изменений
+
+Рекомендуемые правила:
+
+- не смешивать бизнес-логи и debug-логи инфраструктуры;
+- не логировать токены, пароли, cookies, содержимое файлов и полные prompt bodies;
+- в use cases писать события начала/успеха/отказа доступа;
+- в repositories писать технические события на `DEBUG`;
+- не менять доменную структуру теста без обновления `docs/executor.md`;
+- не менять agent prompts без обновления `docs/agents.md`.
+
+## Добавление нового route
+
+Типовой порядок:
+
+1. Добавить DTO или schema, если нужны новые данные.
+2. Добавить use case в `src/application/use_cases`.
+3. Добавить dependency provider в `src/presentation/api/dependencies`.
+4. Добавить route в `src/presentation/api/routes`.
+5. Подключить route в base router, если это новый router.
+6. Добавить cache invalidation, если route меняет данные.
+7. Добавить logs на уровне use case.
+8. Обновить документацию, если меняется публичное поведение.
+
+## Добавление нового репозитория
+
+Рекомендуемый порядок:
+
+1. Описать интерфейс в `src/application/interfaces/repositories.py`.
+2. Создать реализацию в `src/infrastructure/repositories`.
+3. Добавить dependency provider.
+4. Использовать интерфейс в use case.
+5. Логировать операции на `DEBUG`.
+
+## Работа с агентами
+
+При изменении генерации:
+
+- сначала менять system message или preventive instructions;
+- затем проверять JSON-agent parsing;
+- затем проверять checker;
+- не делать checker слишком строгим для покрытия;
+- блокировать только contract/data/auth ошибки, которые ломают исполнение.
+
+## Работа с observability
+
+Если добавлен новый важный лог:
+
+1. Убедиться, что он не содержит секреты.
+2. Проверить, что он имеет стабильный event name.
+3. При необходимости добавить LogQL-запрос в `docs/observability.md`.
+4. При необходимости обновить dashboard JSON.
+
+Пример хорошего event name:
+
+```text
+test_execution_completed test_id=... owner_id=...
+```
+
+Пример плохого лога:
+
+```text
+UPDATED
+{полный объект теста с токенами и response body}
+```
+
+## Частые эксплуатационные команды
+
+Логи API:
+
+```bash
+docker compose logs --tail=100 api
+```
+
+Логи Promtail:
+
+```bash
+docker compose logs --tail=100 promtail
+```
+
+Статус контейнеров:
+
+```bash
+docker compose ps
+```
+
+Перезапуск API:
+
+```bash
+docker compose up -d --build api
+```
+
+Перезапуск Loki и Promtail:
+
+```bash
+docker compose up -d loki promtail
+```
+
+## Работа за nginx
+
+API рассчитано на публикацию под `/api`:
+
+```nginx
+location /api {
+    proxy_pass http://127.0.0.1:8001;
+    proxy_http_version 1.1;
+    proxy_connect_timeout 30s;
+    proxy_send_timeout 930s;
+    proxy_read_timeout 930s;
+    send_timeout 930s;
+    proxy_buffering off;
+    proxy_request_buffering off;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+Готовый пример находится в:
+
+```text
+deploy/nginx/inapt.conf
+```
+
+После правки nginx на сервере:
+
+```bash
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Grafana при публикации под `/grafana/` использует:
+
+```text
+GF_SERVER_ROOT_URL=https://<domain>/grafana/
+GF_SERVER_SERVE_FROM_SUB_PATH=true
+```
+
+## Перед релизом
+
+Минимальный checklist:
+
+- `python -B ... ast.parse` проходит;
+- `docker compose config --quiet` проходит;
+- `/docs` открывается;
+- `/metrics` открывается;
+- Loki `ready`;
+- Grafana `api/health` возвращает `ok`;
+- в Grafana Explore находятся логи `{container_name="iat-api"}`;
+- генерация теста не падает по таймауту раньше 15 минут;
+- executor сохраняет `response_status_code` и `response`.

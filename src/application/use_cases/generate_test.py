@@ -1,3 +1,4 @@
+import logging
 from typing import Any, Literal
 
 from src.application.common.exceptions import EmptyGenerationError, GenerationError
@@ -13,6 +14,8 @@ from src.application.interfaces.agents import (
 from src.application.interfaces.repositories import ITestsRepository, IUserFilesRepository
 from src.application.use_cases.normalize_tests import normalize_test_credentials
 from src.domain.entities.tests import TestScenario
+
+logger = logging.getLogger(__name__)
 
 
 class GenerateE2ETestUseCase:
@@ -143,7 +146,6 @@ class GenerateE2ETestUseCase:
     def _checker_found_issues(checker_result: Any) -> bool:
         return isinstance(checker_result, dict) and checker_result.get("status") == "issues_found"
 
-    @classmethod
     @staticmethod
     def _issue_text(issue: dict[str, Any]) -> str:
         return " ".join(
@@ -241,6 +243,12 @@ class GenerateE2ETestUseCase:
             file_ids: list[str],
             regeneration_prompt: str | None = None,
     ) -> tuple[dict[str, Any], Any]:
+        logger.info(
+            "generation_attempt_started has_regeneration_prompt=%s file_ids=%s files_raw=%s",
+            regeneration_prompt is not None,
+            len(file_ids),
+            len(files_raw),
+        )
         scenario_result = await self.scenario_generator.generate(
             flow_text,
             files_raw,
@@ -252,6 +260,14 @@ class GenerateE2ETestUseCase:
         generated_test = normalize_test_credentials(generated_test)
         self._validate_generated_test(generated_test)
         checker_result = await self.correctness_checker.check(prompt_result, generated_test)
+        scenarios_count = len(generated_test.get("scenarios", [])) if isinstance(generated_test, dict) else 0
+        blocking_count = len(self._blocking_checker_issues(checker_result))
+        logger.info(
+            "generation_attempt_completed scenarios=%s checker_status=%s blocking_issues=%s",
+            scenarios_count,
+            checker_result.get("status") if isinstance(checker_result, dict) else type(checker_result).__name__,
+            blocking_count,
+        )
         return generated_test, checker_result
 
     async def execute(self, command: GenerateE2ETestCommand) -> GeneratedTest:
@@ -264,13 +280,17 @@ class GenerateE2ETestUseCase:
         Returns:
             DTO созданного теста с идентификатором, названием и структурой сценариев.
         """
+        logger.info("e2e_generation_started user_id=%s prompt_length=%s", command.user_id, len(command.prompt))
         user_files = await self.files.get_by_user_id(command.user_id)
         file_ids = [file.giga_file_id for file in user_files]
         files_raw = await self.files.get_raws_by_user_id(command.user_id)
+        logger.info("e2e_generation_context_loaded user_id=%s files=%s", command.user_id, len(file_ids))
 
         prompt_result = await self.prompt_generator.generate(command.prompt, file_ids)
+        logger.info("e2e_generation_prompt_agent_completed user_id=%s", command.user_id)
         flows = await self.flow_generator.generate(prompt_result)
         flow_text = "\n\n---\n\n".join(flows)
+        logger.info("e2e_generation_flows_completed user_id=%s flows=%s flow_text_length=%s", command.user_id, len(flows), len(flow_text))
         generated_test, checker_result = await self._generate_and_check(
             prompt_result,
             flow_text,
@@ -284,6 +304,12 @@ class GenerateE2ETestUseCase:
                 break
 
             regeneration_prompt = self._build_regeneration_prompt(checker_result, attempt_number)
+            logger.warning(
+                "e2e_generation_retry_started user_id=%s attempt=%s blocking_issues=%s",
+                command.user_id,
+                attempt_number,
+                len(self._blocking_checker_issues(checker_result)),
+            )
             generated_test, checker_result = await self._generate_and_check(
                 prompt_result,
                 flow_text,
@@ -293,15 +319,27 @@ class GenerateE2ETestUseCase:
             )
 
         if self._checker_found_blocking_issues(checker_result):
+            logger.error(
+                "e2e_generation_failed user_id=%s blocking_issues=%s",
+                command.user_id,
+                len(self._blocking_checker_issues(checker_result)),
+            )
             raise GenerationError(self._format_checker_error(checker_result))
 
         test_name = TestScenario.build_name(command.prompt)
+        scenarios_count = len(generated_test.get("scenarios", [])) if isinstance(generated_test, dict) else 0
         created_test = await self.tests.create(
             CreateTestData(
                 user_id=command.user_id,
                 test_name=test_name,
                 test=generated_test,
             )
+        )
+        logger.info(
+            "e2e_generation_completed user_id=%s test_id=%s scenarios=%s",
+            command.user_id,
+            created_test.test_id,
+            scenarios_count,
         )
         return GeneratedTest(
             test_id=created_test.test_id,

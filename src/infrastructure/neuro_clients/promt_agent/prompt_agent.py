@@ -31,6 +31,7 @@ class PromptAgentClient:
 
     async def send_prompt(self, message: HumanMessage):
         """Отправляет prompt в LLM-клиент и возвращает структурированный ответ в виде сгенерированных сценариев"""
+        logger.debug("prompt_agent_started prompt_length=%s", len(message.content))
         prompt = ChatPromptTemplate.from_messages([
             self.system_message,
             (
@@ -47,10 +48,13 @@ class PromptAgentClient:
             "question": message.content,
             "format_instructions": self.parser.get_format_instructions(),
         })
+        logger.debug("prompt_agent_raw_response_received length=%s", len(response.content))
 
         try:
             parsed = self.parser.parse(response.content)
-            return PromptAgentFirstVar.model_validate(parsed)
+            result = PromptAgentFirstVar.model_validate(parsed)
+            logger.debug("prompt_agent_completed scenarios=%s", len(result.scenarios))
+            return result
         except Exception as e:
             logger.error("Failed to parse prompt agent response: %s", e)
             return PromptAgentFirstVar(

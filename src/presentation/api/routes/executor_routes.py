@@ -35,5 +35,5 @@ async def start_sending_requests(
         )
     )
     await FastAPICache.clear(namespace="tests")
-    logger.info(f"UPDATED\n{updated}")
+    logger.info("test_execution_updated test_id=%s user_id=%s", test_id, current_user.id)
     return TestSchema.from_dto(updated)

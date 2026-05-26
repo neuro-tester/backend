@@ -8,7 +8,9 @@ from fastapi_cache import FastAPICache
 from fastapi_cache.decorator import cache
 
 from src.application.common.exceptions import PermissionDeniedError
+from src.application.common.exceptions import ApplicationError
 from src.application.dto.files import UploadFileCommand
+from src.config import config
 from src.application.use_cases.manage_files import (
     DeleteUserFileUseCase,
     DownloadUserFileUseCase,
@@ -87,12 +89,15 @@ async def upload_file(
 ):
     if not current_user.can_access_own_resource(user_id):
         raise PermissionDeniedError("Нет доступа к файлам пользователя")
+    file_size = getattr(file, "size", None)
+    if file_size is not None and file_size > config.UPLOAD_MAX_FILE_SIZE_BYTES:
+        raise ApplicationError("Файл слишком большой")
     command = UploadFileCommand(
         user_id=user_id,
         filename=file.filename,
         content=file.file,
         content_type=file.content_type,
-        size=getattr(file, "size", None),
+        size=file_size,
     )
     uploaded_file = await use_case.execute(command)
     await FastAPICache.clear(namespace="files")

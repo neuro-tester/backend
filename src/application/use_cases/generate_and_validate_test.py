@@ -31,6 +31,9 @@ from src.application.interfaces.agents import (
 )
 from src.application.interfaces.repositories import IUserFilesRepository, ITestsRepository
 from src.application.use_cases.normalize_tests import normalize_test_credentials
+
+logger = logging.getLogger(__name__)
+
 class GenerateAndValidateE2ETestUseCase:
     def __init__(
         self,
@@ -56,7 +59,7 @@ class GenerateAndValidateE2ETestUseCase:
         test_id_for_analysis: str | None = None,
         regeneration_prompt: str | None = None,
     ) -> GeneratedTest:
-        logging.info(f"[Improve] Запуск. test_id_for_analysis={test_id_for_analysis}")
+        logger.info("improve_generation_started test_id_for_analysis=%s", test_id_for_analysis)
 
         saved_test = None
         user_files = await self.files.get_by_user_id(command.user_id)
@@ -79,13 +82,16 @@ class GenerateAndValidateE2ETestUseCase:
                 file_ids=file_ids,
             )
 
-            logging.info(f"[Checker] Success Rate: {analysis.overall_success_rate:.1%} | "
-                         f"Classification: {analysis.error_classification}")
-            logging.info(f"[Checker] Summary: {analysis.summary}")
+            logger.info(
+                "result_checker_summary success_rate=%.3f classification=%s summary=%s",
+                analysis.overall_success_rate,
+                analysis.error_classification,
+                analysis.summary,
+            )
 
             if analysis.regeneration_prompt:
                 regeneration_prompt = analysis.regeneration_prompt
-                logging.info(f"[Checker] Получен regeneration_prompt длиной {len(regeneration_prompt)} символов")
+                logger.info("result_checker_regeneration_prompt_received length=%s", len(regeneration_prompt))
 
         prompt_result = await self.prompt_generator.generate(command.prompt, file_ids)
         flows = await self.flow_generator.generate(prompt_result)

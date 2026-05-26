@@ -1,3 +1,4 @@
+import logging
 from dataclasses import asdict
 
 from sqlalchemy import delete, insert, select, update
@@ -7,6 +8,8 @@ from src.application.dto.users import UserCreateData, UserCredentials, UserData,
 from src.application.interfaces.repositories import IUsersRepository
 from src.infrastructure.database import Users
 from src.infrastructure.database.session_manager import database_manager
+
+logger = logging.getLogger(__name__)
 
 
 class UsersRepository(IUsersRepository):
@@ -74,7 +77,9 @@ class UsersRepository(IUsersRepository):
             )
             .select_from(Users)
         )
-        return [UsersRepository._to_user_data(user) for user in user_res.mappings().all()]
+        rows = user_res.mappings().all()
+        logger.debug("postgres_users_get_all count=%s", len(rows))
+        return [UsersRepository._to_user_data(user) for user in rows]
 
     @staticmethod
     @database_manager
@@ -102,7 +107,9 @@ class UsersRepository(IUsersRepository):
             .where(Users.id == user_id)
         )
         if user := user_res.mappings().first():
+            logger.debug("postgres_user_get_found user_id=%s", user_id)
             return UsersRepository._to_user_data(user)
+        logger.debug("postgres_user_get_missing user_id=%s", user_id)
         return None
 
     @staticmethod
@@ -136,7 +143,9 @@ class UsersRepository(IUsersRepository):
             .where(Users.email == email)
         )
         if user := result.scalar_one_or_none():
+            logger.debug("postgres_user_get_by_email_found email=%s user_id=%s", email, user.id)
             return UsersRepository._to_user_credentials(user)
+        logger.debug("postgres_user_get_by_email_missing email=%s", email)
         return None
 
     @staticmethod
@@ -158,7 +167,9 @@ class UsersRepository(IUsersRepository):
             .returning(Users.id)
         )
         await session.commit()
-        return result.scalar_one_or_none()
+        user_id = result.scalar_one_or_none()
+        logger.debug("postgres_user_create user_id=%s email=%s", user_id, user.email)
+        return user_id
 
     @staticmethod
     @database_manager
@@ -176,6 +187,7 @@ class UsersRepository(IUsersRepository):
         """
         values = {key: value for key, value in asdict(user).items() if value is not None}
         if not values:
+            logger.debug("postgres_user_update_noop user_id=%s", user_id)
             user_res = await session.execute(
                 select(
                     Users.id.label('id'),
@@ -189,9 +201,12 @@ class UsersRepository(IUsersRepository):
                 .where(Users.id == user_id)
             )
             if current_user := user_res.mappings().first():
+                logger.debug("postgres_user_update_noop_found user_id=%s", user_id)
                 return UsersRepository._to_user_data(current_user)
+            logger.debug("postgres_user_update_noop_missing user_id=%s", user_id)
             return None
 
+        logger.debug("postgres_user_update user_id=%s fields=%s", user_id, sorted(values.keys()))
         result = await session.execute(
             update(Users)
             .values(**values)
@@ -200,7 +215,9 @@ class UsersRepository(IUsersRepository):
         )
         await session.commit()
         if updated_user := result.scalar_one_or_none():
+            logger.debug("postgres_user_update_found user_id=%s", user_id)
             return UsersRepository._to_user_data(updated_user)
+        logger.debug("postgres_user_update_missing user_id=%s", user_id)
         return None
 
     @staticmethod
@@ -223,5 +240,7 @@ class UsersRepository(IUsersRepository):
         )
         await session.commit()
         if deleted_user := result.scalar_one_or_none():
+            logger.debug("postgres_user_delete_found user_id=%s", user_id)
             return UsersRepository._to_user_data(deleted_user)
+        logger.debug("postgres_user_delete_missing user_id=%s", user_id)
         return None

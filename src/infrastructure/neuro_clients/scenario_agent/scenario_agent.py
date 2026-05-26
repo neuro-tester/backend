@@ -1,3 +1,4 @@
+import logging
 import pathlib
 import re
 
@@ -7,6 +8,8 @@ from langchain_core.prompts import ChatPromptTemplate
 from src.application.interfaces.llm import IAgentChatModelFactory
 from src.infrastructure.neuro_clients.agent_chat_model_factory import create_agent_chat_model_factory
 from src.infrastructure.neuro_clients.retrieval_model import RetrievalModelClient
+
+logger = logging.getLogger(__name__)
 
 
 class ScenarioAgentClient:
@@ -26,6 +29,7 @@ class ScenarioAgentClient:
         content = message.content
         goal_match = re.search(r'(?:###?\s*Цель|Цель:)\s*(.+?)(?:\n|$)', content, re.DOTALL)
         search_query = goal_match.group(1).strip() if goal_match else content[:300]
+        logger.debug("scenario_agent_started prompt_length=%s files=%s search_query_length=%s", len(content), len(files), len(search_query))
 
         retriever_client = RetrievalModelClient()
         await retriever_client.build_model(files)
@@ -53,8 +57,10 @@ class ScenarioAgentClient:
             seen_docs.add(doc_key)
             unique_docs.append(doc)
         docs = unique_docs
+        logger.debug("scenario_agent_retrieved_docs count=%s", len(docs))
 
         if not docs:
+            logger.debug("scenario_agent_no_docs")
             return "Нет релевантных эндпоинтов в контексте. Пустые доксы"
 
         allowed_endpoints = [
@@ -64,6 +70,7 @@ class ScenarioAgentClient:
         ]
 
         if not allowed_endpoints:
+            logger.debug("scenario_agent_no_allowed_endpoints")
             return "Нет релевантных эндпоинтов в контексте. Пожалуйста, уточните запрос."
 
         context = "\n\n".join(doc.page_content for doc in docs)
@@ -97,4 +104,6 @@ class ScenarioAgentClient:
             "context": context,
             "question": message.content
         })
+        result_length = len(result.content) if hasattr(result, "content") else len(str(result))
+        logger.debug("scenario_agent_completed endpoints=%s response_length=%s", len(allowed_endpoints), result_length)
         return result

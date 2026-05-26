@@ -1,7 +1,11 @@
+import logging
+
 from langchain_core.messages import HumanMessage
 
 from src.application.interfaces.agents import IScenarioAgentService
 from src.infrastructure.neuro_clients.scenario_agent.scenario_agent import ScenarioAgentClient
+
+logger = logging.getLogger(__name__)
 
 
 class ScenarioAgentService(IScenarioAgentService):
@@ -21,6 +25,16 @@ class ScenarioAgentService(IScenarioAgentService):
 
     async def generate(self, flow_text: str, files_raw: list[bytes | str], file_ids: list[str], regeneration_prompt: str | None = None) -> str:
         """Генерирует подробные сценарии."""
+        logger.info(
+            "scenario_agent_service_started flow_text_length=%s files=%s attachments=%s has_regeneration_prompt=%s",
+            len(flow_text),
+            len(files_raw),
+            len(file_ids),
+            regeneration_prompt is not None,
+        )
         if regeneration_prompt:
             flow_text = f"{flow_text}\n\n{regeneration_prompt}"
-        return await self.prompt(flow_text, files_raw, file_ids)
+        result = await self.prompt(flow_text, files_raw, file_ids)
+        result_length = len(result.content) if hasattr(result, "content") else len(str(result))
+        logger.info("scenario_agent_service_completed response_length=%s", result_length)
+        return result
