@@ -25,7 +25,7 @@ class TelegramNotificationService(INotificationService):
             f"Телефон: {request.phone}\n"
             f"Формат: {request.format}\n"
             f"\nКомментарий:\n{request.comment or '-'}\n\n"
-            f"http://127.0.0.1:5173/admin/access-requests/{request.id}"
+            f"https://inapt.alekhin.mocsow/admin/access-requests/{request.id}"
         )
         url = f"https://api.telegram.org/bot{config.TG_BOT_TOKEN}/sendMessage"
 
