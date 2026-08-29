@@ -93,8 +93,8 @@ class Config(Settings):
     # --- Ретраи генерации -------------------------------------------------
     # Перегенерация по блокирующим замечаниям чекера. Выключается целиком,
     # чтобы можно было замерить качество одной попытки без выката кода.
-    GENERATION_RETRY_ENABLED: bool = Field(default=False)
-    GENERATION_MAX_RETRY_ATTEMPTS: int = Field(default=2, ge=0, le=10)
+    GENERATION_RETRY_ENABLED: bool = Field(default=True)
+    GENERATION_MAX_RETRY_ATTEMPTS: int = Field(default=2, ge=0, le=3)
     # Нехватка покрытия по умолчанию не блокирует: иначе генерация начнет падать
     # там, где сейчас отдает исполнимый тест. Включается после замеров.
     GENERATION_RETRY_ON_COVERAGE_GAP: bool = Field(default=False)
@@ -103,7 +103,7 @@ class Config(Settings):
 
     # --- Ретраи транспорта к LLM ------------------------------------------
     LLM_RETRY_ENABLED: bool = Field(default=True)
-    LLM_MAX_RETRIES: int = Field(default=2, ge=0, le=10)
+    LLM_MAX_RETRIES: int = Field(default=2, ge=0, le=3)
 
     # --- Веерная генерация -------------------------------------------------
     # Вызов scenario-агента на каждый расширенный поток вместо одного вызова
