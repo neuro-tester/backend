@@ -4,26 +4,75 @@ x-json-logging: &json-logging
     labels: "com.docker.compose.service,com.docker.compose.project"
     env: "SERVICE_NAME,CONTAINER_NAME"
 
+x-runtime-env-files: &runtime-env-files
+  - path: ${RUNTIME_ENV_FILE:-/home/apitester/secrets/env/.env}
+    required: false
+
+x-mongodb-env-files: &mongodb-env-files
+  - path: ${MONGODB_ENV_FILE:-/home/apitester/secrets/env/mongodb.env}
+    required: false
+
 services:
   api:
     build: .
     container_name: "iat-api"
     ports:
       - "7777:7777"
-    env_file:
-      - /home/apitester/secrets/env/.env
+    env_file: *runtime-env-files
     environment:
       SERVICE_NAME: api
       CONTAINER_NAME: iat-api
+      # В Compose API всегда обращается к MongoDB по имени сервиса Docker DNS.
+      MONGODB_DSN: ""
+      MONGODB_HOST: mongodb
+      MONGODB_PORT: 27017
+      MONGODB_DATABASE: iat
+      MONGODB_AUTH_SOURCE: iat
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
-      - redis
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_started
       # ollama-pull:
       #   condition: service_completed_successfully
     networks:
       - internal
     restart: unless-stopped
+    logging: *json-logging
+
+  mongodb:
+    image: mongo:8.0
+    container_name: "iat-mongodb"
+    command: ["--auth", "--bind_ip_all"]
+    env_file: *mongodb-env-files
+    environment:
+      MONGO_INITDB_DATABASE: iat
+      SERVICE_NAME: mongodb
+      CONTAINER_NAME: iat-mongodb
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - ${MONGODB_DATA_PATH:-/home/apitester/data/mongodb}:/data/db
+      - ./docker/mongodb/init/10-create-app-user.js:/docker-entrypoint-initdb.d/10-create-app-user.js:ro
+    networks:
+      - internal
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh --quiet
+          --username "$${MONGO_INITDB_ROOT_USERNAME}"
+          --password "$${MONGO_INITDB_ROOT_PASSWORD}"
+          --authenticationDatabase admin
+          --eval "db.adminCommand('ping')"
+          >/dev/null
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     logging: *json-logging
 
 #  ollama:

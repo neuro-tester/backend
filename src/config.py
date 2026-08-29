@@ -1,3 +1,5 @@
+from urllib.parse import quote_plus
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -8,7 +10,13 @@ class Settings(BaseSettings):
 
 class Config(Settings):
     POSTGRES_DSN: str = Field(default="unset")
-    MONGODB_DSN: str = Field(default="unset")
+    MONGODB_DSN: str | None = Field(default=None)
+    MONGODB_HOST: str = Field(default="mongodb")
+    MONGODB_PORT: int = Field(default=27017)
+    MONGODB_DATABASE: str = Field(default="iat")
+    MONGODB_AUTH_SOURCE: str = Field(default="iat")
+    MONGO_APP_USERNAME: str = Field(default="unset")
+    MONGO_APP_PASSWORD: str = Field(default="unset")
 
     S3_ENDPOINT: str = Field(default="unset")
     S3_REGION: str = Field(default="unset")
@@ -79,6 +87,27 @@ class Config(Settings):
 
     TG_BOT_TOKEN: str = Field(default="unset")
     TG_CHAT_ID: str = Field(default="unset")
+
+    @property
+    def mongodb_dsn(self) -> str:
+        """Возвращает явный DSN или собирает его для контейнерной MongoDB."""
+        if self.MONGODB_DSN:
+            return self.MONGODB_DSN
+
+        if (
+            self.MONGO_APP_USERNAME in {"", "unset"}
+            or self.MONGO_APP_PASSWORD in {"", "unset"}
+        ):
+            raise ValueError("MONGO_APP_USERNAME and MONGO_APP_PASSWORD must be configured")
+
+        username = quote_plus(self.MONGO_APP_USERNAME)
+        password = quote_plus(self.MONGO_APP_PASSWORD)
+        database = quote_plus(self.MONGODB_DATABASE)
+        auth_source = quote_plus(self.MONGODB_AUTH_SOURCE)
+        return (
+            f"mongodb://{username}:{password}@{self.MONGODB_HOST}:{self.MONGODB_PORT}/"
+            f"{database}?authSource={auth_source}"
+        )
 
 
 config = Config()

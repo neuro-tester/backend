@@ -35,9 +35,10 @@ src/
 Compose-стек включает:
 
 - `api`: FastAPI-приложение на `127.0.0.1:7777`;
+- `mongodb`: MongoDB с persistent volume и портом `127.0.0.1:27017` для обслуживания с хоста;
 - `redis`: cache и rate limit storage.
 
-Порт привязан к localhost. Публичный доступ должен идти через nginx или другой reverse proxy.
+Порты API и MongoDB привязаны к localhost. Публичный доступ к API должен идти через nginx или другой reverse proxy; MongoDB нельзя публиковать во внешнюю сеть.
 
 ## Root Path API
 
@@ -124,15 +125,37 @@ Executor заполняет `response_status_code` и `response`. Ожидаем
 
 ## Конфигурация
 
-Конфигурация загружается из переменных окружения через `src/config.py`; значения по умолчанию заданы прямо в коде, docker-compose их не дублирует.
+Конфигурация загружается из переменных окружения через `src/config.py`. Compose принудительно задаёт API адрес `mongodb:27017`, поэтому внутри стека подключение идёт через Docker DNS и сеть `internal`, а не через host port.
 
-На проде переменные подключаются в контейнер через `env_file` в `docker-compose.yaml` из `/home/apitester/secrets/env/.env`. Файл не входит в репозиторий и должен быть заранее размещён на сервере по этому пути; переменные, отсутствующие в нём, берутся из дефолтов ниже.
+На проде переменные API подключаются из `/home/apitester/secrets/env/.env`; путь можно переопределить через `RUNTIME_ENV_FILE`. В этом файле нужны application-credentials:
+
+```dotenv
+MONGO_APP_USERNAME=<application-user>
+MONGO_APP_PASSWORD=<strong-application-password>
+```
+
+MongoDB получает отдельный `/home/apitester/secrets/env/mongodb.env`; путь переопределяется через `MONGODB_ENV_FILE`. Это не передаёт root-пароль в контейнер API. Файл должен содержать root-credentials и ту же пару application-credentials:
+
+```dotenv
+MONGO_INITDB_ROOT_USERNAME=<admin-user>
+MONGO_INITDB_ROOT_PASSWORD=<strong-admin-password>
+MONGO_APP_USERNAME=<application-user>
+MONGO_APP_PASSWORD=<strong-application-password>
+```
+
+Оба файла исключены из Git и должны быть заранее размещены на сервере. Root-пользователь нужен только для инициализации и healthcheck. API собирает DSN из application-credentials; этому пользователю выдаётся только роль `readWrite` для базы `iat`. Инициализационный скрипт выполняется только на пустом volume, поэтому последующая смена значений в env-файлах сама по себе не меняет уже созданных пользователей.
 
 | Переменная | Значение по умолчанию | Назначение |
 | --- | --- | --- |
 | `APP_PORT` | `7777` | Порт API внутри контейнера |
 | `POSTGRES_DSN` | `unset` | DSN PostgreSQL |
-| `MONGODB_DSN` | `unset` | DSN MongoDB |
+| `MONGODB_DSN` | не задан | Прямой DSN для запуска вне Compose; внутри Compose очищается принудительно |
+| `MONGODB_HOST` | `mongodb` | Docker DNS-имя MongoDB; для запуска API на хосте укажите `127.0.0.1` |
+| `MONGODB_PORT` | `27017` | Порт MongoDB |
+| `MONGODB_DATABASE` | `iat` | Рабочая база MongoDB |
+| `MONGODB_AUTH_SOURCE` | `iat` | База аутентификации application-пользователя |
+| `MONGO_APP_USERNAME` | `unset` | Пользователь API в MongoDB, обязателен без прямого DSN |
+| `MONGO_APP_PASSWORD` | `unset` | Пароль пользователя API в MongoDB, обязателен без прямого DSN |
 | `REDIS_DSN` | `redis://redis:6379` | DSN Redis |
 | `SECRET_KEY` | `unset` | Ключ подписи JWT |
 | `AUTH_COOKIE_SECURE` | `true` | Флаг Secure для cookies |
@@ -154,11 +177,35 @@ Executor заполняет `response_status_code` и `response`. Ожидаем
 
 ## Деплой
 
+MongoDB хранит данные на хосте в `/home/apitester/data/mongodb`. Путь можно переопределить переменной Compose `MONGODB_DATA_PATH`; она должна быть задана в shell или в `.env` рядом с `docker-compose.yaml`, а не в secret `env_file` сервиса.
+
+Перед первым ручным запуском:
+
+```bash
+mkdir -p /home/apitester/data/mongodb
+docker compose config --quiet
+```
+
+Workflow деплоя создаёт каталог автоматически.
+
 Полный старт:
 
 ```bash
 docker compose up -d --build
 ```
+
+Проверка контейнерного подключения и host port:
+
+```bash
+docker compose ps mongodb api
+docker compose exec mongodb sh -ec 'mongosh --quiet \
+  --username "$MONGO_INITDB_ROOT_USERNAME" \
+  --password "$MONGO_INITDB_ROOT_PASSWORD" \
+  --authenticationDatabase admin \
+  --eval "db.adminCommand(\"ping\")"'
+```
+
+Старые данные из внешней MongoDB в новый volume автоматически не переносятся. До переключения рабочего трафика их нужно перенести через `mongodump`/`mongorestore` и отдельно сверить количество документов в `iat.tests`.
 
 Пересборка только API:
 

@@ -9,14 +9,14 @@
 - Python 3.12;
 - Docker и Docker Compose;
 - PostgreSQL;
-- MongoDB;
-- Redis;
 - S3-совместимое хранилище;
 - ключ Timeweb AI Gateway или локальная Ollama.
 
-В Docker-режиме инфраструктура запускается через `docker-compose.yaml`.
+MongoDB и Redis в Docker-режиме запускаются через `docker-compose.yaml`; устанавливать их на хост отдельно не нужно.
 
 ## Локальный запуск через Docker Compose
+
+Production Compose читает секреты API из `/home/apitester/secrets/env/.env`, а секреты контейнера MongoDB — из соседнего `mongodb.env`. Для локального запуска можно использовать один игнорируемый Git файл `.env`: добавьте в него `RUNTIME_ENV_FILE=.env`, `MONGODB_ENV_FILE=.env` и MongoDB-переменные из [раздела конфигурации](readme.md#конфигурация). Если API запускается напрямую на хосте, задайте `MONGODB_HOST=127.0.0.1`; контейнер API всегда использует Docker DNS-имя `mongodb`.
 
 Полный старт:
 
@@ -94,6 +94,17 @@ docker compose config --quiet
 ```bash
 curl -I http://127.0.0.1:7777/docs
 curl http://127.0.0.1:7777/metrics
+```
+
+Проверить MongoDB:
+
+```bash
+docker compose ps mongodb
+docker compose exec mongodb sh -ec 'mongosh --quiet \
+  --username "$MONGO_INITDB_ROOT_USERNAME" \
+  --password "$MONGO_INITDB_ROOT_PASSWORD" \
+  --authenticationDatabase admin \
+  --eval "db.adminCommand(\"ping\")"'
 ```
 
 ## Структура проекта

@@ -44,7 +44,23 @@ jobs:
         run: |
           ssh -p "${{ secrets.VPS_SSH_PORT }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" '
             set -e
+            runtime_env=/home/apitester/secrets/env/.env
+            mongodb_env=/home/apitester/secrets/env/mongodb.env
+            test -s "$runtime_env"
+            test -s "$mongodb_env"
+            for key in MONGO_APP_USERNAME MONGO_APP_PASSWORD; do
+              grep -Eq "^${key}=.+" "$runtime_env"
+              grep -Eq "^${key}=.+" "$mongodb_env"
+              runtime_value=$(grep -m1 "^${key}=" "$runtime_env")
+              mongodb_value=$(grep -m1 "^${key}=" "$mongodb_env")
+              test "$runtime_value" = "$mongodb_value"
+            done
+            for key in MONGO_INITDB_ROOT_USERNAME MONGO_INITDB_ROOT_PASSWORD; do
+              grep -Eq "^${key}=.+" "$mongodb_env"
+            done
+            mkdir -p /home/apitester/data/mongodb
             cd "${{ env.REMOTE_PATH }}"
+            docker compose config --quiet
             docker compose up -d --build --remove-orphans
             docker image prune -f
           '
