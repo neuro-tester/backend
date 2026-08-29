@@ -71,7 +71,6 @@ class FileSchema(BaseModel):
     filename: str
     file_key: str
     file_url: str
-    giga_file_id: str
     created_at: int
 
     @classmethod
@@ -83,7 +82,6 @@ class FileSchema(BaseModel):
             filename=file.filename,
             file_key=file.file_key,
             file_url=file.file_url,
-            giga_file_id=file.giga_file_id,
             created_at=file.created_at,
         )
 

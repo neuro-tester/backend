@@ -5,7 +5,7 @@ from pathlib import PurePath
 from src.application.common.exceptions import NotFoundError, PermissionDeniedError
 from src.application.dto.files import DownloadedFile, StoredFile, UploadFileCommand, UserFiles
 from src.application.interfaces.repositories import IUserFilesRepository
-from src.application.interfaces.storage import IGigaChatFileStorage, IS3Repository
+from src.application.interfaces.storage import IS3Repository
 
 logger = logging.getLogger(__name__)
 
@@ -71,14 +71,13 @@ class DownloadUserFileUseCase:
 
 
 class UploadUserFileUseCase:
-    def __init__(self, files: IUserFilesRepository, file_storage: IS3Repository, llm_file_storage: IGigaChatFileStorage):
+    def __init__(self, files: IUserFilesRepository, file_storage: IS3Repository):
         self.files = files
         self.file_storage = file_storage
-        self.llm_file_storage = llm_file_storage
 
     async def execute(self, command: UploadFileCommand) -> StoredFile:
         """
-        Загружает файл в объектное и LLM-хранилище, затем сохраняет метаданные.
+        Загружает файл в объектное хранилище, затем сохраняет метаданные.
 
         Args:
             command: Команда с пользователем, именем файла, содержимым и MIME-типом.
@@ -101,9 +100,7 @@ class UploadUserFileUseCase:
             content_type=command.content_type,
             size=command.size,
         )
-        command.content.seek(0)
-        giga_file_id = await self.llm_file_storage.upload_for_context(command.filename, command.content)
-        stored_file = await self.files.save(command.user_id, command.filename, file_key, file_url, giga_file_id)
+        stored_file = await self.files.save(command.user_id, command.filename, file_key, file_url)
         if not stored_file:
             logger.error("file_upload_metadata_not_saved user_id=%s file_key=%s", command.user_id, file_key)
             raise NotFoundError("File was not saved")

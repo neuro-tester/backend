@@ -18,13 +18,16 @@ class ResultCheckerAgentService(IResultCheckerAgentService):
             extended_spec: str,
             scenarios_json: dict,
             execution_results: dict,
-            file_ids: list[str] | None = None,
+            spec_text: str = "",
     ) -> TestAnalysis:
-        
+
+        spec_block = spec_text.strip() or "Спецификация не предоставлена."
         question = f"""Расширенное ТЗ:
     {extended_spec}
 
-    Файл спецификации API прикреплен к сообщению через GigaChat attachments.
+    Контекст спецификации API (JSON-описания релевантных операций):
+    {spec_block}
+
     Используй его как основной источник правды по endpoint, method, request/response schema и статус-кодам.
 
     Сгенерированные сценарии:
@@ -35,14 +38,9 @@ class ResultCheckerAgentService(IResultCheckerAgentService):
     """
 
         try:
-            logger.info("result_checker_analyze_started attachments=%s", len(file_ids or []))
+            logger.info("result_checker_analyze_started spec_text_length=%s", len(spec_block))
 
-            raw_response = await self.agent.send_prompt(
-                HumanMessage(
-                    content=question,
-                    additional_kwargs={"attachments": file_ids or []},
-                )
-            )
+            raw_response = await self.agent.send_prompt(HumanMessage(content=question))
             
             logger.info("result_checker_raw_response_received length=%s", len(raw_response))
 

@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from typing import Any, Optional
 
+from src.domain.entities.tests import TestType
+
 
 @dataclass(frozen=True, slots=True)
 class ExecuteTestCommand:
@@ -17,7 +19,8 @@ class SavedTest:
     test_name: str
     test: dict[str, Any]
     user_id: int | None = None
-    execution_results: Optional[dict] = None 
+    execution_results: Optional[dict] = None
+    test_type: TestType = TestType.E2E
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,3 +28,4 @@ class CreateTestData:
     user_id: int
     test_name: str
     test: dict[str, Any]
+    test_type: TestType = TestType.E2E

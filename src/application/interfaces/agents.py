@@ -2,11 +2,13 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 from src.application.dto.checker import TestAnalysis
+from src.application.interfaces.spec_context import ISpecContext
+
 
 class IPromptAgentService(ABC):
     @abstractmethod
-    async def generate(self, prompt: str, file_ids: list[str]) -> Any:
-        """Генерирует первичные идеи сценариев на основе пользовательского запроса и прикрепленных файлов."""
+    async def generate(self, prompt: str) -> Any:
+        """Генерирует первичные идеи сценариев на основе пользовательского запроса."""
 
 
 class IFlowControlService(ABC):
@@ -17,13 +19,19 @@ class IFlowControlService(ABC):
 
 class IScenarioAgentService(ABC):
     @abstractmethod
-    async def generate(self, flow_text: str, files_raw: list[bytes | str], file_ids: list[str], regeneration_prompt: str | None = None) -> Any:
-        """Генерирует текстовые e2e-сценарии на основе результата от промт-агента и расширенных потоков, с учетом прикрепленных файлов."""
+    async def generate(
+        self,
+        flow_text: str,
+        spec_context: ISpecContext,
+        regeneration_prompt: str | None = None,
+        type_instructions: str = "",
+    ) -> Any:
+        """Генерирует текстовые сценарии по расширенным потокам и контексту спецификации."""
 
 
 class IJsonAgentService(ABC):
     @abstractmethod
-    async def generate(self, scenario_text: str, file_ids: list[str]) -> dict[str, Any]:
+    async def generate(self, scenario_text: str) -> dict[str, Any]:
         """Преобразует текст сценариев в структурированные json-данные."""
 
 
@@ -32,6 +40,7 @@ class ICorrectCheckerAgentService(ABC):
     async def check(self, prompt_result: Any, generated_test: dict[str, Any]) -> Any:
         """Проверяет сгенерированные тестовые данные между выводом результатов промт- и json-агентов на соответствие исходному замыслу."""
 
+
 class IResultCheckerAgentService(ABC):
     @abstractmethod
     async def analyze(
@@ -39,6 +48,6 @@ class IResultCheckerAgentService(ABC):
         extended_spec: str,
         scenarios_json: dict,
         execution_results: dict,
-        file_ids: list[str] | None = None,
+        spec_text: str = "",
     ) -> TestAnalysis:
-         """Анализиует результат общего тестирования"""
+        """Анализирует результат общего тестирования."""

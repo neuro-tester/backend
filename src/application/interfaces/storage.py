@@ -20,9 +20,3 @@ class IS3Repository(ABC):
     @abstractmethod
     async def delete(self, file_key: str) -> None:
         """Удаляет файл из хранилища."""
-
-
-class IGigaChatFileStorage(ABC):
-    @abstractmethod
-    async def upload_for_context(self, filename: str, content: BinaryIO) -> str:
-        """Загружает файл в LLM-провайдер и возвращает идентификатор файла."""

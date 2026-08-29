@@ -1,87 +1,58 @@
 import json
 import logging
+from collections.abc import Callable
+from typing import Any
 
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
+from langchain_core.embeddings import Embeddings
 
 from src.config import config
-from src.infrastructure.neuro_clients.gigachat_factory import create_gigachat_embeddings
+from src.domain.services.openapi_index import OpenApiIndex, build_index
+from src.infrastructure.neuro_clients.timeweb_factory import create_timeweb_embeddings
 
 logger = logging.getLogger(__name__)
 
 
 class RetrievalModelClient:
-    def __init__(self):
-        self.vectorstore = None
+    """Векторный индекс по операциям OpenAPI для поиска релевантных эндпоинтов.
 
-    @staticmethod
-    def _resolve_ref(json_data: dict, value):
-        """Разворачивает локальные OpenAPI $ref, чтобы агент видел поля схемы."""
-        if isinstance(value, dict):
-            ref = value.get("$ref")
-            if isinstance(ref, str) and ref.startswith("#/"):
-                current = json_data
-                for part in ref.lstrip("#/").split("/"):
-                    current = current.get(part)
-                    if current is None:
-                        return value
-                return RetrievalModelClient._resolve_ref(json_data, current)
-            return {
-                key: RetrievalModelClient._resolve_ref(json_data, nested_value)
-                for key, nested_value in value.items()
-            }
-        if isinstance(value, list):
-            return [RetrievalModelClient._resolve_ref(json_data, item) for item in value]
-        return value
+    Фабрика эмбеддингов инжектится, чтобы индекс можно было собрать в тестах
+    без обращения к сети.
+    """
 
-    @staticmethod
-    def _operation_document(json_data: dict, path: str, method: str, details: dict) -> dict:
-        request_body = RetrievalModelClient._resolve_ref(json_data, details.get("requestBody", {}))
-        responses = RetrievalModelClient._resolve_ref(json_data, details.get("responses", {}))
-        parameters = RetrievalModelClient._resolve_ref(json_data, details.get("parameters", []))
-        return {
-            "path": path,
-            "method": method.upper(),
-            "operation_id": details.get("operationId", ""),
-            "summary": details.get("summary", ""),
-            "description": details.get("description", ""),
-            "parameters": parameters,
-            "requestBody": request_body,
-            "responses": responses,
-        }
+    def __init__(self, embeddings_factory: Callable[[], Embeddings] | None = None):
+        self.vectorstore: Chroma | None = None
+        self.index: OpenApiIndex | None = None
+        self._embeddings_factory = embeddings_factory or create_timeweb_embeddings
 
-    async def build_model(self, files: list):
+    async def build_model(self, files: list[bytes | str]) -> None:
         """Создает retrieval-модель для поиска по документам."""
-        documents = []
         logger.debug("retrieval_build_started files=%s", len(files))
 
-        for file_content in files:
-            json_data = json.loads(file_content)
-            paths = json_data.get("paths", {})
-
-            for path, methods in paths.items():
-                for method, details in methods.items():
-                    operation_document = self._operation_document(json_data, path, method, details)
-                    doc = Document(
-                        page_content=json.dumps(
-                            operation_document,
-                            ensure_ascii=False,
-                        ),
-                        metadata={"path": path, "method": method.upper()}
-                    )
-                    documents.append(doc)
+        self.index = build_index(files)
+        documents = [
+            Document(
+                page_content=json.dumps(operation.as_document(), ensure_ascii=False),
+                metadata={"path": operation.path, "method": operation.method},
+            )
+            for operation in self.index.operations
+        ]
 
         logger.debug("retrieval_documents_prepared documents=%s", len(documents))
-        self.vectorstore = Chroma.from_documents(
-            documents,
-            embedding=create_gigachat_embeddings(
-                model="EmbeddingsGigaR",
-                credentials=config.EMB_TOKEN
-            )
-        )
-        logger.debug("retrieval_build_completed documents=%s", len(documents))
+        if not documents:
+            logger.warning("retrieval_build_empty files=%s", len(files))
+            self.vectorstore = None
+            return
 
-    async def get_model(self):
+        self.vectorstore = Chroma.from_documents(documents, embedding=self._embeddings_factory())
+        logger.debug(
+            "retrieval_build_completed documents=%s model=%s",
+            len(documents),
+            config.TIMEWEB_EMBEDDINGS_MODEL,
+        )
+
+    async def get_model(self) -> Any:
         """Возвращает инициализированную retrieval-модель."""
         if not self.vectorstore:
             logger.debug("retrieval_get_model_failed reason=not_built")

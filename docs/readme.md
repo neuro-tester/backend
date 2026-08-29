@@ -97,7 +97,9 @@ MongoDB хранит:
 
 S3-совместимое хранилище хранит содержимое загруженных файлов.
 
-GigaChat file storage используется для прикрепления спецификаций как контекста LLM.
+Содержимое спецификаций попадает к агентам только через S3 и векторный
+индекс ретривера (`SpecContextProvider`). Отдельного файлового хранилища
+на стороне LLM-провайдера нет.
 
 ## Авторизация
 
@@ -141,11 +143,15 @@ Executor заполняет `response_status_code` и `response`. Ожидаем
 | `AUTH_COOKIE_SAMESITE` | `lax` | SameSite для cookies |
 | `CORS_ALLOW_ORIGINS` | localhost origins | Явные CORS origins |
 | `CORS_ALLOW_ORIGIN_REGEX` | localhost regex | Regex для CORS origins |
-| `AGENT_LLM_PROVIDER` | `gigachat` | Провайдер LLM: `gigachat` или `ollama` |
+| `AGENT_LLM_PROVIDER` | `timeweb` | Провайдер LLM: `timeweb` или `ollama` |
 | `AGENT_LLM_TEMPERATURE` | `0.4` | Температура генерации |
 | `AGENT_LLM_TIMEOUT_SECONDS` | `900` | Таймаут LLM-вызова |
 | `GENERATION_REQUEST_TIMEOUT_SECONDS` | `900` | HTTP-таймаут генерации |
 | `AGENT_LLM_MAX_TOKENS` | `16000` | Максимум токенов ответа LLM |
+| `TIMEWEB_API_KEY` | `unset` | Ключ Timeweb AI Gateway |
+| `TIMEWEB_BASE_URL` | `https://api.timeweb.ai/v1` | Базовый URL шлюза |
+| `TIMEWEB_AGENT_MODEL` | `deepseek/deepseek-v4-flash` | Модель чат-агентов |
+| `TIMEWEB_EMBEDDINGS_MODEL` | `openai/text-embedding-3-large` | Модель эмбеддингов |
 | `REQUEST_MAX_BODY_SIZE_BYTES` | `10485760` | Общий лимит body HTTP-запроса |
 | `UPLOAD_MAX_FILE_SIZE_BYTES` | `10485760` | Лимит загружаемого файла |
 | `EXECUTOR_ALLOW_PRIVATE_BASE_URLS` | `false` | Разрешить executor ходить в приватные сети |

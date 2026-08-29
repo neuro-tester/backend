@@ -1,4 +1,4 @@
-from pydantic import AliasChoices, Field
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -7,9 +7,6 @@ class Settings(BaseSettings):
 
 
 class Config(Settings):
-    GIGA_TOKEN: str = Field(default="unset")
-    EMB_TOKEN: str = Field(default="unset")
-    GIGA_VERIFY_SSL: bool = Field(default=False)
     POSTGRES_DSN: str = Field(default="unset")
     MONGODB_DSN: str = Field(default="unset")
 
@@ -55,7 +52,7 @@ class Config(Settings):
     AUTH_ACCESS_COOKIE_MAX_AGE_SECONDS: int = Field(default=60 * 60)
     AUTH_REFRESH_COOKIE_MAX_AGE_SECONDS: int = Field(default=60 * 60 * 24 * 30)
 
-    AGENT_LLM_PROVIDER: str = Field(default="gigachat")  # gigachat | ollama | deepseek
+    AGENT_LLM_PROVIDER: str = Field(default="timeweb")  # timeweb | ollama
     AGENT_LLM_TEMPERATURE: float = Field(default=0.4)
     AGENT_LLM_TIMEOUT_SECONDS: float = Field(default=900.0)
     AGENT_LLM_MAX_TOKENS: int = Field(default=16000)
@@ -63,12 +60,17 @@ class Config(Settings):
     OLLAMA_BASE_URL: str = Field(default="http://ollama:11434")
     OLLAMA_AGENT_MODEL: str = Field(default="qwen2.5:7b")
 
-    # DeepSeek через OpenAI-совместимый интерфейс.
-    # Прямой DeepSeek российской картой не оплатить: для агрегаторов
-    # (BotHub, provod.ai, RouterAI) достаточно поменять DEEPSEEK_BASE_URL.
-    DEEPSEEK_API_KEY: str = Field(default="unset")
-    DEEPSEEK_BASE_URL: str = Field(default="https://api.deepseek.com/v1")
-    DEEPSEEK_MODEL: str = Field(default="deepseek-chat")
+    # Timeweb AI Gateway - OpenAI-совместимый шлюз к нескольким провайдерам.
+    # Один ключ покрывает и чат-модель, и эмбеддинги ретривера.
+    # Смена модели - это правка TIMEWEB_AGENT_MODEL, без правки кода.
+    TIMEWEB_API_KEY: str = Field(default="unset")
+    TIMEWEB_BASE_URL: str = Field(default="https://api.timeweb.ai/v1")
+    TIMEWEB_AGENT_MODEL: str = Field(default="deepseek/deepseek-v4-flash")
+    TIMEWEB_EMBEDDINGS_MODEL: str = Field(default="openai/text-embedding-3-large")
+    # Reasoning-модели могут отвергать temperature. Выключается без выката кода.
+    TIMEWEB_SEND_TEMPERATURE: bool = Field(default=True)
+    # Размер батча при векторизации операций OpenAPI.
+    TIMEWEB_EMBEDDINGS_CHUNK_SIZE: int = Field(default=64)
 
     # Сколько эндпоинтов ретривер отдаёт на один поисковый запрос.
     # Было захардкожено 8. Вынесено ради бенчмарка: это отдельная ось,

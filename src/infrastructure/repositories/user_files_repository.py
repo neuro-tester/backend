@@ -52,7 +52,7 @@ class UserFilesRepository(IUserFilesRepository):
         files = await self.get_by_user_id(user_id)
         return [await self.storage.download(file.file_key) for file in files]
 
-    async def save(self, user_id: int, filename: str, file_key: str, file_url: str, giga_file_id: str) -> StoredFile | None:
+    async def save(self, user_id: int, filename: str, file_key: str, file_url: str) -> StoredFile | None:
         """
         Сохраняет метаданные файла пользователя.
 
@@ -61,12 +61,11 @@ class UserFilesRepository(IUserFilesRepository):
             filename: Исходное имя загруженного файла.
             file_key: Уникальный ключ файла.
             file_url: URL файла в объектном хранилище.
-            giga_file_id: Идентификатор файла в LLM-хранилище.
 
         Returns:
             Метаданные сохраненного файла или None, если запись не создана.
         """
-        return await self.files_repository.save(user_id, filename, file_key, file_url, giga_file_id)
+        return await self.files_repository.save(user_id, filename, file_key, file_url)
 
     async def delete(self, file_key: str) -> StoredFile | None:
         """

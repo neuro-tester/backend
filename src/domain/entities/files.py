@@ -9,7 +9,6 @@ class UserFile:
     user_id: int
     filename: str
     file_url: str
-    giga_file_id: str
     created_at: int
 
     def belongs_to(self, user_id: int) -> bool:

@@ -18,7 +18,6 @@ class StoredFile:
     filename: str
     file_key: str
     file_url: str
-    giga_file_id: str
     created_at: int
 
 

@@ -12,7 +12,7 @@
 - MongoDB;
 - Redis;
 - S3-совместимое хранилище;
-- GigaChat credentials или Ollama.
+- ключ Timeweb AI Gateway или локальная Ollama.
 
 В Docker-режиме инфраструктура запускается через `docker-compose.yaml`.
 
@@ -41,6 +41,45 @@ docker compose up -d loki promtail grafana prometheus
 ```bash
 docker compose up -d --no-build --force-recreate api promtail grafana
 ```
+
+## Тесты
+
+Юнит-тесты покрывают чистые доменные функции: политику классификации замечаний
+чекера, нормализаторы теста и детерминированный валидатор контракта. Сеть и БД
+им не нужны.
+
+```bash
+pytest
+```
+
+## Миграции базы данных
+
+Alembic в проекте нет: схема создаётся из ORM-метаданных
+(`Base.metadata.create_all`), поэтому изменения существующих таблиц
+применяются вручную SQL-файлами из каталога `migrations/`.
+
+Актуальная миграция: `migrations/001_drop_giga_file_id.sql` — удаляет колонку
+`files.giga_file_id` после перехода на Timeweb AI Gateway.
+
+**Порядок критичен.** Колонка объявлена `NOT NULL`, а новый код её больше не
+заполняет, поэтому применять миграцию нужно до старта новой версии:
+
+```bash
+psql "$POSTGRES_DSN" -f migrations/001_drop_giga_file_id.sql
+```
+
+Если простой недопустим, выполните из файла сначала только шаг 1 (снятие
+`NOT NULL`), затем выкатите код, и только после этого шаг 2 (удаление колонки).
+
+## Проверка LLM-шлюза
+
+```bash
+python -m scripts.check_timeweb
+```
+
+Скрипт подтверждает наличие модели в каталоге шлюза, делает короткий
+chat-запрос и батч эмбеддингов. Он же показывает, принимает ли модель
+`temperature`: если нет, поставьте `TIMEWEB_SEND_TEMPERATURE=false`.
 
 ## Проверки перед деплоем
 

@@ -6,6 +6,7 @@ from pymongo import ReturnDocument
 
 from src.application.dto.tests import CreateTestData, SavedTest
 from src.application.interfaces.repositories import ITestsRepository
+from src.domain.entities.tests import TestType
 from src.infrastructure.database.mg_connection import collection
 
 logger = logging.getLogger(__name__)
@@ -29,6 +30,7 @@ class TestsRepository(ITestsRepository):
             test=document["test"],
             user_id=document.get("user_id"),
             execution_results=document.get("execution_results"),
+            test_type=TestType(document.get("test_type", TestType.E2E)),
         )
 
     @staticmethod
@@ -97,6 +99,7 @@ class TestsRepository(ITestsRepository):
             "user_id": test_data.user_id,
             "test_name": test_data.test_name,
             "test": test_data.test,
+            "test_type": str(test_data.test_type),
         }
         result = await collection.insert_one(document)
         created_document = await collection.find_one({"_id": result.inserted_id})

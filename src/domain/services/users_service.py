@@ -4,8 +4,6 @@ from pathlib import PurePath
 
 from src.application.dto.files import UploadFileCommand, UserFiles
 from src.application.dto.users import UpdateUserCommand, UserUpdateData
-from src.config import config
-from src.infrastructure.neuro_clients.gigachat_factory import create_gigachat
 from src.infrastructure.repositories.auth_repository import AuthRepository
 from src.infrastructure.repositories.files_repository import FilesRepository
 from src.infrastructure.repositories.s3_repository import S3Repository
@@ -84,7 +82,7 @@ class UsersService:
 
     async def upload_file(self, command: UploadFileCommand):
         """
-        Загружает файл пользователя в S3 и регистрирует его для LLM-контекста.
+        Загружает файл пользователя в S3 и сохраняет его метаданные.
 
         Args:
             command: Команда с пользователем, именем файла, содержимым и MIME-типом.
@@ -99,20 +97,11 @@ class UsersService:
             content_type=command.content_type,
             size=command.size,
         )
-        model = create_gigachat(
-            model="GigaChat-2-MAX",
-            credentials=config.EMB_TOKEN,
-            allow_any_tool_choice_fallback=True
-        )
-        command.content.seek(0)
-        uploaded_file = model.upload_file((command.filename, command.content))
-        giga_file_id = uploaded_file.id_
         return await self.files_repository.save_file(
             command.user_id,
             command.filename,
             file_key,
             file_info.get("strict_url"),
-            giga_file_id,
         )
 
     async def delete_file(self, file_key: str):

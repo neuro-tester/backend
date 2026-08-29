@@ -14,19 +14,14 @@ class JsonAgentService(IJsonAgentService):
     def __init__(self, agent_client: JsonAgentClient):
         self.agent = agent_client
 
-    async def prompt(self, message_text: str, giga_ids: list[str]):
-        """Отправляет текст сценария json-агенту с прикрепленными файлами."""
-        human_message = HumanMessage(
-            content=message_text,
-            additional_kwargs={'attachments': giga_ids}
-        )
-        result = await self.agent.send_prompt(human_message)
-        return result
+    async def prompt(self, message_text: str):
+        """Отправляет текст сценария json-агенту."""
+        return await self.agent.send_prompt(HumanMessage(content=message_text))
 
-    async def generate(self, scenario_text: str, file_ids: list[str]):
+    async def generate(self, scenario_text: str):
         """Генерирует структурированные тестовые данные."""
-        logger.info("json_agent_service_started scenario_text_length=%s attachments=%s", len(scenario_text), len(file_ids))
-        result = await self.prompt(scenario_text, file_ids)
+        logger.info("json_agent_service_started scenario_text_length=%s", len(scenario_text))
+        result = await self.prompt(scenario_text)
         dumped = result.model_dump() if hasattr(result, "model_dump") else result
         scenarios_count = len(dumped.get("scenarios", [])) if isinstance(dumped, dict) else 0
         logger.info("json_agent_service_completed scenarios=%s", scenarios_count)

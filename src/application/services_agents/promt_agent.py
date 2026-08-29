@@ -14,19 +14,14 @@ class PromptAgentService(IPromptAgentService):
     def __init__(self, agent_client: PromptAgentClient):
         self.agent = agent_client
 
-    async def prompt(self, message_text: str, giga_ids: list[str]):
-        """Отправляет пользовательский запрос промт-агенту с прикрепленными файлами."""
-        human_message = HumanMessage(
-            content=message_text,
-            additional_kwargs={'attachments': giga_ids}
-        )
-        result = await self.agent.send_prompt(human_message)
-        return result
+    async def prompt(self, message_text: str):
+        """Отправляет пользовательский запрос промт-агенту."""
+        return await self.agent.send_prompt(HumanMessage(content=message_text))
 
-    async def generate(self, prompt: str, file_ids: list[str]):
+    async def generate(self, prompt: str):
         """Формирует первичные идеи сценариев."""
-        logger.info("prompt_agent_service_started prompt_length=%s attachments=%s", len(prompt), len(file_ids))
-        result = await self.prompt(prompt, file_ids)
+        logger.info("prompt_agent_service_started prompt_length=%s", len(prompt))
+        result = await self.prompt(prompt)
         scenarios = getattr(result, "scenarios", [])
         logger.info("prompt_agent_service_completed scenarios=%s", len(scenarios or []))
         return result

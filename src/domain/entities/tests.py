@@ -1,5 +1,14 @@
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any
+
+
+class TestType(StrEnum):
+    """Вид генерируемого набора тестов."""
+
+    UNIT = "unit"
+    INTEGRATION = "integration"
+    E2E = "e2e"
 
 
 @dataclass(frozen=True, slots=True)
@@ -10,6 +19,7 @@ class TestScenario:
     user_id: int | None
     test_name: str
     test: dict[str, Any]
+    test_type: TestType = TestType.E2E
 
     def belongs_to(self, user_id: int) -> bool:
         """Проверяет принадлежность тестового сценария пользователю."""

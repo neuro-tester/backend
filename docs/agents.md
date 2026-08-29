@@ -8,10 +8,11 @@
 
 - `PromptAgentService`: первичная интерпретация пользовательского промта.
 - `FlowControlService`: расширение первичных идей в тестовые потоки.
-- `ScenarioAgentService`: построение подробных e2e-сценариев с учетом спецификации.
+- `ScenarioAgentService`: построение подробных сценариев с учетом спецификации.
 - `JsonAgentService`: преобразование сценариев в исполнимый JSON.
 - `ResultCheckerService`: анализ уже существующего теста и подготовка промта улучшения.
 - `CorrectCheckerService`: проверка сгенерированного теста относительно плана и спецификации.
+- `SpecContextProvider`: единая точка доступа к спецификации на время одного запроса.
 
 Infrastructure-клиенты:
 
@@ -20,31 +21,58 @@ Infrastructure-клиенты:
 - `JsonAgentClient`;
 - `ResultCheckerAgentClient`;
 - `RetrievalModelClient`;
-- `GigaChatAgentModelFactory`;
+- `TimewebAgentModelFactory`;
 - `OllamaAgentModelFactory`.
+
+Доменные сервисы без LLM:
+
+- `openapi_index`: разбор OpenAPI в плоский список операций;
+- `checker_policy`: разделение замечаний чекера на блокирующие и мягкие;
+- `test_contract_validator`: детерминированная проверка теста против спецификации.
+
+## Виды тестирования
+
+Все три вида генерируются одной агентной цепочкой и отличаются только
+инструкциями scenario-агента (`src/application/prompts/generation.py`).
+Схема результата (`JSONAgentStructured`) общая, поэтому `TestExecutor`
+исполняет любой вид без изменений.
+
+| Вид | Роут | Форма теста |
+| --- | --- | --- |
+| `unit` | `POST /generation-sequences/units` | Один endpoint на сценарий, без цепочек shared_data |
+| `integration` | `POST /generation-sequences/integrations` | Связка 2-5 шагов в пределах одного ресурса |
+| `e2e` | `POST /generation-sequences/end-to-end` | Полный пользовательский путь через несколько ресурсов |
+
+Вид сохраняется в поле `test_type` документа MongoDB.
 
 ## Основной пайплайн генерации
 
-Основной use case: `GenerateE2ETestUseCase`.
+Базовый use case: `BaseGenerateTestUseCase`. Наследники
+(`GenerateE2ETestUseCase`, `GenerateUnitTestUseCase`,
+`GenerateIntegrationTestUseCase`) задают только `test_type`.
 
 Порядок работы:
 
-1. Загружаются метаданные файлов пользователя из PostgreSQL.
-2. Загружается содержимое файлов спецификации из S3-совместимого хранилища.
+1. Загружается содержимое файлов спецификации из S3-совместимого хранилища.
+2. `SpecContextProvider` строит индекс спецификации - **один раз на запрос**,
+   индекс переиспользуется всеми агентами и всеми попытками перегенерации.
 3. Пользовательский промт отправляется в prompt-agent.
 4. Flow-control слой расширяет первичный результат в набор потоков.
-5. Формируется промт генерации сценариев с превентивными инструкциями quality-checker.
+5. Формируется промт генерации сценариев с превентивными инструкциями
+   quality-checker и инструкциями выбранного вида тестирования.
 6. Scenario-agent строит подробное описание сценариев на основе найденного контекста спецификации.
 7. JSON-agent преобразует сценарии в структуру `JSONAgentStructured`.
-8. Структура нормализуется: учетные данные, пути, request target.
+8. Структура нормализуется: `normalize_test_credentials`, затем `normalize_test_request_targets`.
 9. Выполняется базовая структурная проверка.
-10. Correctness-checker ищет проблемы.
-11. При блокирующих проблемах выполняется до двух попыток перегенерации.
-12. Итоговый тест сохраняется в MongoDB.
+10. `test_contract_validator` детерминированно сверяет тест со спецификацией.
+11. Correctness-checker ищет смысловые расхождения; его замечания сливаются с
+    замечаниями валидатора через `merge_checker_results`.
+12. При блокирующих проблемах выполняется до двух попыток перегенерации.
+13. Итоговый тест сохраняется в MongoDB вместе с `test_type`.
 
 ## Prompt Agent
 
-Prompt-agent получает исходный пользовательский запрос и идентификаторы прикрепленных файлов в GigaChat storage. Его задача - понять цель тестирования и предложить первичные сценарии.
+Prompt-agent получает исходный пользовательский запрос. Его задача - понять цель тестирования и предложить первичные сценарии. Спецификация до него не доходит: контекст подмешивается позже, на этапе scenario-агента.
 
 Системная инструкция:
 
@@ -110,9 +138,23 @@ JSON-agent преобразует текст сценариев в исполн�
 
 JSON-agent не должен менять смысл сценариев. Его задача - привести результат к строгой структуре.
 
-## Checker
+## Проверка результата
 
-Checker разделяет проблемы на блокирующие и мягкие.
+Проверок две, и обе отдают issues в одном формате.
+
+**Детерминированная** (`domain/services/test_contract_validator.py`) идет первой:
+она бесплатна, воспроизводима и не зависит от формулировок. Проверяет по
+разобранному OpenAPI существование `method`+`path`, обязательные поля
+`requestBody`, порядок создания placeholder-переменных и русские описания
+вместо значений. Если спецификация недоступна, валидатор молчит, чтобы не
+блокировать генерацию ложными замечаниями.
+
+**LLM-чекер** добавляет смысловые расхождения с исходным замыслом.
+
+Результаты сливаются `merge_checker_results`, после чего
+`domain/services/checker_policy.py` делит их на блокирующие и мягкие.
+Приоритет источников: явное поле `severity` в issue, затем тип issue из
+`SOFT_ISSUE_TYPES`, и только потом подстрочные маркеры как последний рубеж.
 
 Блокирующие проблемы:
 
@@ -168,15 +210,24 @@ Executor использует `step.path`. `request.path` считается у�
 
 | Переменная | Значение по умолчанию | Назначение |
 | --- | --- | --- |
-| `AGENT_LLM_PROVIDER` | `gigachat` | Провайдер LLM |
+| `AGENT_LLM_PROVIDER` | `timeweb` | Провайдер LLM: `timeweb` или `ollama` |
 | `AGENT_LLM_TEMPERATURE` | `0.4` | Температура генерации |
 | `AGENT_LLM_TIMEOUT_SECONDS` | `900` | Таймаут LLM-вызова |
 | `AGENT_LLM_MAX_TOKENS` | `16000` | Максимальный размер ответа |
-| `GIGA_TOKEN` | `unset` | Credentials GigaChat |
-| `EMB_TOKEN` | `unset` | Credentials embeddings |
-| `GIGA_VERIFY_SSL` | `false` | Проверка SSL для GigaChat |
+| `TIMEWEB_API_KEY` | `unset` | Ключ AI Gateway |
+| `TIMEWEB_BASE_URL` | `https://api.timeweb.ai/v1` | Базовый URL шлюза |
+| `TIMEWEB_AGENT_MODEL` | `deepseek/deepseek-v4-flash` | Модель чат-агентов |
+| `TIMEWEB_EMBEDDINGS_MODEL` | `openai/text-embedding-3-large` | Модель эмбеддингов ретривера |
+| `TIMEWEB_SEND_TEMPERATURE` | `true` | Отправлять ли `temperature` (reasoning-модели его отвергают) |
+| `TIMEWEB_EMBEDDINGS_CHUNK_SIZE` | `64` | Размер батча при векторизации операций |
+| `RETRIEVER_K` | `8` | Сколько эндпоинтов ретривер отдает на запрос |
 | `OLLAMA_BASE_URL` | `http://ollama:11434` | URL Ollama |
 | `OLLAMA_AGENT_MODEL` | `qwen2.5:7b` | Модель Ollama |
+
+Ключ AI Gateway создается отдельно от ключей аккаунта, во вкладке
+«AI Gateway» → «API-ключи» раздела «ИИ-сервисы». Точные имена моделей видны
+там же во вкладке «Подключение», а проверить их из кода можно скриптом
+`python -m scripts.check_timeweb`.
 
 ## Логирование
 

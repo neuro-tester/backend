@@ -154,7 +154,7 @@ class IUserFilesRepository(ABC):
         """
 
     @abstractmethod
-    async def save(self, user_id: int, filename: str, file_key: str, file_url: str, giga_file_id: str) -> StoredFile:
+    async def save(self, user_id: int, filename: str, file_key: str, file_url: str) -> StoredFile:
         """
         Сохраняет метаданные загруженного файла.
 
@@ -163,7 +163,6 @@ class IUserFilesRepository(ABC):
             filename: Исходное имя загруженного файла.
             file_key: Уникальный ключ файла.
             file_url: URL файла в объектном хранилище.
-            giga_file_id: Идентификатор файла в LLM-хранилище.
 
         Returns:
             Метаданные сохраненного файла.

@@ -28,7 +28,6 @@ class FilesRepository:
             filename=file.filename,
             file_key=file.file_key,
             file_url=file.file_url,
-            giga_file_id=file.giga_file_id,
             created_at=file.created_at,
         )
 
@@ -39,7 +38,6 @@ class FilesRepository:
             filename: str,
             file_key: str,
             file_url: str,
-            giga_file_id: str,
             session: AsyncSession,
     ) -> StoredFile | None:
         """
@@ -50,7 +48,6 @@ class FilesRepository:
             filename: Исходное имя загруженного файла.
             file_key: Уникальный ключ файла в объектном хранилище.
             file_url: URL файла в объектном хранилище.
-            giga_file_id: Идентификатор файла в LLM-хранилище.
             session: Асинхронная сессия PostgreSQL.
 
         Returns:
@@ -63,7 +60,6 @@ class FilesRepository:
                 filename=filename,
                 file_key=file_key,
                 file_url=file_url,
-                giga_file_id=giga_file_id
             )
             .returning(Files)
         )
@@ -150,7 +146,7 @@ class FilesRepository:
         return await FilesRepository.get_by_file_key(filename)
 
     @staticmethod
-    async def save(user_id: int, filename: str, file_key: str, file_url: str, giga_file_id: str) -> StoredFile | None:
+    async def save(user_id: int, filename: str, file_key: str, file_url: str) -> StoredFile | None:
         """
         Сохраняет метаданные файла через интерфейс репозитория.
 
@@ -159,12 +155,11 @@ class FilesRepository:
             filename: Исходное имя загруженного файла.
             file_key: Уникальный ключ файла в объектном хранилище.
             file_url: URL файла в объектном хранилище.
-            giga_file_id: Идентификатор файла в LLM-хранилище.
 
         Returns:
             Метаданные сохраненного файла или None, если запись не создана.
         """
-        return await FilesRepository.save_file(user_id, filename, file_key, file_url, giga_file_id)
+        return await FilesRepository.save_file(user_id, filename, file_key, file_url)
 
     @staticmethod
     @database_manager

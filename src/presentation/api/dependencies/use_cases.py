@@ -3,7 +3,11 @@ from src.application.use_cases.generate_and_validate_test import GenerateAndVali
 from src.infrastructure.neuro_clients.result_checker.result_checker import ResultCheckerAgentClient
 from src.application.use_cases.auth import LoginUserUseCase, RefreshTokenUseCase, RegisterUserUseCase
 from src.application.use_cases.execute_test import ExecuteE2ETestUseCase
-from src.application.use_cases.generate_test import GenerateE2ETestUseCase
+from src.application.use_cases.generate_test import (
+    GenerateE2ETestUseCase,
+    GenerateIntegrationTestUseCase,
+    GenerateUnitTestUseCase,
+)
 from src.application.use_cases.manage_access_requests import (
     CreateAccessRequestUseCase,
     GetAccessRequestUseCase,
@@ -43,7 +47,6 @@ from src.infrastructure.notifications import TelegramNotificationService
 from src.infrastructure.neuro_clients.correct_checker.correct_checker import CorrectCheckerAgent
 from src.infrastructure.neuro_clients.flow_control import FlowControl
 from src.infrastructure.neuro_clients.json_agent.json_agent import JsonAgentClient
-from src.infrastructure.neuro_clients.llm_file_storage import GigaChatFileStorage
 from src.infrastructure.neuro_clients.promt_agent.prompt_agent import PromptAgentClient
 from src.infrastructure.neuro_clients.scenario_agent.scenario_agent import ScenarioAgentClient
 from src.infrastructure.repositories.access_requests_repository import AccessRequestsRepository
@@ -132,7 +135,6 @@ async def get_upload_user_file_use_case() -> UploadUserFileUseCase:
     return UploadUserFileUseCase(
         UserFilesRepository(FilesRepository(), S3Repository()),
         S3Repository(),
-        GigaChatFileStorage(),
     )
 
 
@@ -160,8 +162,9 @@ async def get_delete_test_use_case() -> DeleteTestUseCase:
     return DeleteTestUseCase(TestsRepository())
 
 
-async def get_generate_e2e_test_use_case() -> GenerateE2ETestUseCase:
-    return GenerateE2ETestUseCase(
+def _build_generation_use_case(use_case_class):
+    """Собирает use case генерации: агентная цепочка одинакова для всех видов тестов."""
+    return use_case_class(
         files=UserFilesRepository(FilesRepository(), S3Repository()),
         tests=TestsRepository(),
         prompt_generator=PromptAgentService(PromptAgentClient()),
@@ -170,6 +173,18 @@ async def get_generate_e2e_test_use_case() -> GenerateE2ETestUseCase:
         json_generator=JsonAgentService(JsonAgentClient()),
         correctness_checker=CorrectCheckerAgentService(CorrectCheckerAgent()),
     )
+
+
+async def get_generate_e2e_test_use_case() -> GenerateE2ETestUseCase:
+    return _build_generation_use_case(GenerateE2ETestUseCase)
+
+
+async def get_generate_unit_test_use_case() -> GenerateUnitTestUseCase:
+    return _build_generation_use_case(GenerateUnitTestUseCase)
+
+
+async def get_generate_integration_test_use_case() -> GenerateIntegrationTestUseCase:
+    return _build_generation_use_case(GenerateIntegrationTestUseCase)
 
 
 async def get_execute_e2e_test_use_case() -> ExecuteE2ETestUseCase:
