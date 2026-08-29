@@ -15,7 +15,7 @@ class ResultCheckerAgentClient:
         
     def __build_system_message(self):
         _path = pathlib.Path(__file__).parent.absolute()
-        with open(str(_path.as_posix()) + "/system_message.txt", "r") as file:
+        with open(str(_path.as_posix()) + "/system_message.txt", "r", encoding="utf-8") as file:
             read_system_message = file.read()
         self.system_message = SystemMessage(read_system_message)
 

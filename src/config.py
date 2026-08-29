@@ -55,13 +55,25 @@ class Config(Settings):
     AUTH_ACCESS_COOKIE_MAX_AGE_SECONDS: int = Field(default=60 * 60)
     AUTH_REFRESH_COOKIE_MAX_AGE_SECONDS: int = Field(default=60 * 60 * 24 * 30)
 
-    AGENT_LLM_PROVIDER: str = Field(default="gigachat")  # gigachat | ollama
+    AGENT_LLM_PROVIDER: str = Field(default="gigachat")  # gigachat | ollama | deepseek
     AGENT_LLM_TEMPERATURE: float = Field(default=0.4)
     AGENT_LLM_TIMEOUT_SECONDS: float = Field(default=900.0)
     AGENT_LLM_MAX_TOKENS: int = Field(default=16000)
 
     OLLAMA_BASE_URL: str = Field(default="http://ollama:11434")
     OLLAMA_AGENT_MODEL: str = Field(default="qwen2.5:7b")
+
+    # DeepSeek через OpenAI-совместимый интерфейс.
+    # Прямой DeepSeek российской картой не оплатить: для агрегаторов
+    # (BotHub, provod.ai, RouterAI) достаточно поменять DEEPSEEK_BASE_URL.
+    DEEPSEEK_API_KEY: str = Field(default="unset")
+    DEEPSEEK_BASE_URL: str = Field(default="https://api.deepseek.com/v1")
+    DEEPSEEK_MODEL: str = Field(default="deepseek-chat")
+
+    # Сколько эндпоинтов ретривер отдаёт на один поисковый запрос.
+    # Было захардкожено 8. Вынесено ради бенчмарка: это отдельная ось,
+    # которая влияет на покрытие сильнее, чем выбор модели.
+    RETRIEVER_K: int = Field(default=8)
 
     TG_BOT_TOKEN: str = Field(default="unset")
     TG_CHAT_ID: str = Field(default="unset")

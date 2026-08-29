@@ -4,6 +4,7 @@ from langchain_core.language_models.chat_models import BaseChatModel
 
 from src.application.interfaces.llm import IAgentChatModelFactory
 from src.config import config
+from src.infrastructure.neuro_clients.deepseek_factory import create_deepseek
 from src.infrastructure.neuro_clients.gigachat_factory import create_gigachat
 from src.infrastructure.neuro_clients.ollama_generate_chat_model import OllamaGenerateChatModel
 
@@ -21,6 +22,25 @@ class GigaChatAgentModelFactory(IAgentChatModelFactory):
         )
         return create_gigachat(
             model="GigaChat-2-MAX",
+            temperature=config.AGENT_LLM_TEMPERATURE,
+            timeout=config.AGENT_LLM_TIMEOUT_SECONDS,
+            max_tokens=config.AGENT_LLM_MAX_TOKENS,
+            max_retries=2,
+        )
+
+
+class DeepSeekAgentModelFactory(IAgentChatModelFactory):
+    def create(self) -> BaseChatModel:
+        logger.debug(
+            "llm_model_create provider=deepseek model=%s base_url=%s temperature=%s timeout=%s max_tokens=%s",
+            config.DEEPSEEK_MODEL,
+            config.DEEPSEEK_BASE_URL,
+            config.AGENT_LLM_TEMPERATURE,
+            config.AGENT_LLM_TIMEOUT_SECONDS,
+            config.AGENT_LLM_MAX_TOKENS,
+        )
+        return create_deepseek(
+            model=config.DEEPSEEK_MODEL,
             temperature=config.AGENT_LLM_TEMPERATURE,
             timeout=config.AGENT_LLM_TIMEOUT_SECONDS,
             max_tokens=config.AGENT_LLM_MAX_TOKENS,
@@ -54,6 +74,8 @@ def create_agent_chat_model_factory() -> IAgentChatModelFactory:
         return OllamaAgentModelFactory()
     if provider == "gigachat":
         return GigaChatAgentModelFactory()
+    if provider == "deepseek":
+        return DeepSeekAgentModelFactory()
     raise ValueError(f"Unsupported agent LLM provider: {config.AGENT_LLM_PROVIDER}")
 
 
@@ -62,6 +84,7 @@ def create_agent_chat_model() -> BaseChatModel:
 
 
 __all__ = [
+    "DeepSeekAgentModelFactory",
     "GigaChatAgentModelFactory",
     "OllamaAgentModelFactory",
     "create_agent_chat_model",

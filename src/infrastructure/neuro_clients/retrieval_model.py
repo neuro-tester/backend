@@ -86,5 +86,5 @@ class RetrievalModelClient:
         if not self.vectorstore:
             logger.debug("retrieval_get_model_failed reason=not_built")
             raise NotImplementedError("Не вызван build_model()")
-        logger.debug("retrieval_get_model_completed k=%s", 8)
-        return self.vectorstore.as_retriever(search_kwargs={"k": 8})
+        logger.debug("retrieval_get_model_completed k=%s", config.RETRIEVER_K)
+        return self.vectorstore.as_retriever(search_kwargs={"k": config.RETRIEVER_K})
