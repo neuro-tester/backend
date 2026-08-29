@@ -44,7 +44,8 @@ class AppCreator:
         """Регистрирует CORS middleware в приложении FastAPI."""
         self.app.add_middleware(
             CORSMiddleware,
-            allow_origins=sorted(allowed_origins()),
+            # allow_origins=sorted(allowed_origins()),
+            allow_origins=["*"],
             allow_origin_regex=config.CORS_ALLOW_ORIGIN_REGEX or None,
             allow_credentials=True,
             allow_methods=["*"],
