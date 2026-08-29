@@ -18,6 +18,8 @@ MongoDB и Redis в Docker-режиме запускаются через `docke
 
 Production Compose читает секреты API из `/home/apitester/secrets/env/.env`, а секреты контейнера MongoDB — из соседнего `mongodb.env`. Для локального запуска можно использовать один игнорируемый Git файл `.env`: добавьте в него `RUNTIME_ENV_FILE=.env`, `MONGODB_ENV_FILE=.env` и MongoDB-переменные из [раздела конфигурации](readme.md#конфигурация). Если API запускается напрямую на хосте, задайте `MONGODB_HOST=127.0.0.1`; контейнер API всегда использует Docker DNS-имя `mongodb`.
 
+На сервере `scripts/bootstrap_mongodb_env.sh` идемпотентно создаёт недостающие MongoDB credentials только для пустого data-каталога. При существующих данных он не меняет credentials и выводит конкретную причину остановки деплоя.
+
 Полный старт:
 
 ```bash
