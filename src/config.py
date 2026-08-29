@@ -19,7 +19,7 @@ class Config(Settings):
     ALGORITHM: str = Field(default="HS256")
 
     APP_HOST: str = Field(default="0.0.0.0")
-    APP_PORT: int = Field(default=8001)
+    APP_PORT: int = Field(default=7777)
     LOG_LEVEL: str = Field(default="INFO")
     INFRA_LOG_LEVEL: str = Field(default="DEBUG")
     NOTIFICATION_LOG_LEVEL: str = Field(default="INFO")

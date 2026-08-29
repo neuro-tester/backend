@@ -30,16 +30,10 @@ docker compose up -d --build
 docker compose up -d --build api
 ```
 
-Перезапустить observability без билда:
+Пересоздать контейнер при изменении Docker logging options:
 
 ```bash
-docker compose up -d loki promtail grafana prometheus
-```
-
-Пересоздать контейнеры при изменении Docker logging options:
-
-```bash
-docker compose up -d --no-build --force-recreate api promtail grafana
+docker compose up -d --no-build --force-recreate api
 ```
 
 ## Тесты
@@ -98,21 +92,8 @@ docker compose config --quiet
 Проверить API:
 
 ```bash
-curl -I http://127.0.0.1:8001/docs
-curl http://127.0.0.1:8001/metrics
-```
-
-Проверить Loki:
-
-```bash
-curl http://127.0.0.1:3100/ready
-curl http://127.0.0.1:3100/loki/api/v1/labels
-```
-
-Проверить Grafana:
-
-```bash
-curl http://127.0.0.1:3000/api/health
+curl -I http://127.0.0.1:7777/docs
+curl http://127.0.0.1:7777/metrics
 ```
 
 ## Структура проекта
@@ -185,14 +166,12 @@ src/
 - не делать checker слишком строгим для покрытия;
 - блокировать только contract/data/auth ошибки, которые ломают исполнение.
 
-## Работа с observability
+## Работа с логами
 
 Если добавлен новый важный лог:
 
 1. Убедиться, что он не содержит секреты.
 2. Проверить, что он имеет стабильный event name.
-3. При необходимости добавить LogQL-запрос в `docs/observability.md`.
-4. При необходимости обновить dashboard JSON.
 
 Пример хорошего event name:
 
@@ -215,12 +194,6 @@ UPDATED
 docker compose logs --tail=100 api
 ```
 
-Логи Promtail:
-
-```bash
-docker compose logs --tail=100 promtail
-```
-
 Статус контейнеров:
 
 ```bash
@@ -233,19 +206,13 @@ docker compose ps
 docker compose up -d --build api
 ```
 
-Перезапуск Loki и Promtail:
-
-```bash
-docker compose up -d loki promtail
-```
-
 ## Работа за nginx
 
 API рассчитано на публикацию под `/api`:
 
 ```nginx
 location /api {
-    proxy_pass http://127.0.0.1:8001;
+    proxy_pass http://127.0.0.1:7777;
     proxy_http_version 1.1;
     proxy_connect_timeout 30s;
     proxy_send_timeout 930s;
@@ -273,13 +240,6 @@ sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-Grafana при публикации под `/grafana/` использует:
-
-```text
-GF_SERVER_ROOT_URL=https://<domain>/grafana/
-GF_SERVER_SERVE_FROM_SUB_PATH=true
-```
-
 ## Перед релизом
 
 Минимальный checklist:
@@ -288,8 +248,5 @@ GF_SERVER_SERVE_FROM_SUB_PATH=true
 - `docker compose config --quiet` проходит;
 - `/docs` открывается;
 - `/metrics` открывается;
-- Loki `ready`;
-- Grafana `api/health` возвращает `ok`;
-- в Grafana Explore находятся логи `{container_name="iat-api"}`;
 - генерация теста не падает по таймауту раньше 15 минут;
 - executor сохраняет `response_status_code` и `response`.

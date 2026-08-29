@@ -30,6 +30,6 @@ ENV PYTHONPATH=/app
 COPY --from=builder /opt/venv /opt/venv
 COPY . .
 
-EXPOSE 8001
+EXPOSE 7777
 
 CMD ["python", "src/main.py"]

@@ -1,6 +1,6 @@
 # Документация Intelligent API Testing
 
-Intelligent API Testing - backend-сервис на FastAPI для генерации и исполнения API e2e-тестов по спецификациям API и пользовательским промтам. Приложение хранит файлы спецификаций, генерирует тестовые сценарии через LLM-агентов, исполняет их против целевого API, сохраняет фактические ответы и предоставляет наблюдаемость через Prometheus, Grafana, Loki и Promtail.
+Intelligent API Testing - backend-сервис на FastAPI для генерации и исполнения API e2e-тестов по спецификациям API и пользовательским промтам. Приложение хранит файлы спецификаций, генерирует тестовые сценарии через LLM-агентов, исполняет их против целевого API и сохраняет фактические ответы.
 
 ## Назначение
 
@@ -14,7 +14,7 @@ Intelligent API Testing - backend-сервис на FastAPI для генера�
 6. Executor запускает сохраненный тест против `base_url` рабочего пространства.
 7. Фактический `response` и `response_status_code` записываются обратно в объект теста.
 
-Дополнительно приложение управляет пользователями, рабочими пространствами, файлами, заявками на доступ, логами, метриками и дашбордами.
+Дополнительно приложение управляет пользователями, рабочими пространствами, файлами и заявками на доступ.
 
 ## Архитектура
 
@@ -34,16 +34,10 @@ src/
 
 Compose-стек включает:
 
-- `api`: FastAPI-приложение на `127.0.0.1:8001`;
-- `redis`: cache и rate limit storage;
-- `prometheus`: сбор метрик на `127.0.0.1:9090`;
-- `grafana`: дашборды на `127.0.0.1:3000`;
-- `loki`: хранилище логов на `127.0.0.1:3100`;
-- `promtail`: сбор docker-логов;
-- `node-exporter`: системные метрики сервера;
-- `cadvisor`: метрики контейнеров.
+- `api`: FastAPI-приложение на `127.0.0.1:7777`;
+- `redis`: cache и rate limit storage.
 
-Порты привязаны к localhost. Публичный доступ должен идти через nginx или другой reverse proxy.
+Порт привязан к localhost. Публичный доступ должен идти через nginx или другой reverse proxy.
 
 ## Root Path API
 
@@ -65,8 +59,8 @@ https://<domain>/api/openapi.json
 Прямой локальный доступ к контейнеру:
 
 ```text
-http://127.0.0.1:8001/docs
-http://127.0.0.1:8001/openapi.json
+http://127.0.0.1:7777/docs
+http://127.0.0.1:7777/openapi.json
 ```
 
 ## Основные группы API
@@ -134,7 +128,7 @@ Executor заполняет `response_status_code` и `response`. Ожидаем
 
 | Переменная | Значение по умолчанию | Назначение |
 | --- | --- | --- |
-| `APP_PORT` | `8001` | Порт API внутри контейнера |
+| `APP_PORT` | `7777` | Порт API внутри контейнера |
 | `POSTGRES_DSN` | `unset` | DSN PostgreSQL |
 | `MONGODB_DSN` | `unset` | DSN MongoDB |
 | `REDIS_DSN` | `redis://redis:6379` | DSN Redis |
@@ -170,22 +164,15 @@ docker compose up -d --build
 docker compose up -d --build api
 ```
 
-Если менялись только конфиги observability:
+Если менялись Docker logging options, нужно пересоздать контейнер:
 
 ```bash
-docker compose up -d loki promtail grafana
-```
-
-Если менялись Docker logging options, нужно пересоздать контейнеры:
-
-```bash
-docker compose up -d --no-build --force-recreate api promtail grafana
+docker compose up -d --no-build --force-recreate api
 ```
 
 ## Разделы документации
 
 - [agents.md](agents.md): LLM-агенты и генерация тестов.
 - [executor.md](executor.md): исполнение тестов.
-- [observability.md](observability.md): метрики, логи, дашборды.
 - [security.md](security.md): безопасность и защита от перегрузки.
 - [development.md](development.md): разработка и проверки.
