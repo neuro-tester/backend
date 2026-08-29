@@ -25,9 +25,9 @@ class Config(Settings):
     NOTIFICATION_LOG_LEVEL: str = Field(default="INFO")
 
     REDIS_DSN: str = Field(default="redis://redis:6379")
-    RATE_LIMIT_REQUESTS: int = Field(default=120)
+    RATE_LIMIT_REQUESTS: int = Field(default=200)
     RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60)
-    RATE_LIMIT_AUTH_REQUESTS: int = Field(default=10)
+    RATE_LIMIT_AUTH_REQUESTS: int = Field(default=100)
     RATE_LIMIT_AUTH_WINDOW_SECONDS: int = Field(default=60)
     RATE_LIMIT_GENERATION_REQUESTS: int = Field(default=5)
     RATE_LIMIT_GENERATION_WINDOW_SECONDS: int = Field(default=300)
