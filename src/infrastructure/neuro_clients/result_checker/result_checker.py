@@ -1,7 +1,7 @@
 import logging
-import pathlib
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage
 
+from src.infrastructure.neuro_clients.system_messages import load_system_message
 from src.application.interfaces.llm import IAgentChatModelFactory
 from src.infrastructure.neuro_clients.agent_chat_model_factory import create_agent_chat_model_factory
 
@@ -11,13 +11,8 @@ logger = logging.getLogger(__name__)
 class ResultCheckerAgentClient:
     def __init__(self, model_factory: IAgentChatModelFactory | None = None):
         self.model = (model_factory or create_agent_chat_model_factory()).create()
-        self.__build_system_message()
+        self.system_message = load_system_message(__file__)
         
-    def __build_system_message(self):
-        _path = pathlib.Path(__file__).parent.absolute()
-        with open(str(_path.as_posix()) + "/system_message.txt", "r", encoding="utf-8") as file:
-            read_system_message = file.read()
-        self.system_message = SystemMessage(read_system_message)
 
     async def send_prompt(self, message: HumanMessage):
         """Асинхронная отправка промпта"""

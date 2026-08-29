@@ -1,4 +1,3 @@
-import re
 import logging
 
 from fastapi import HTTPException, Request
@@ -11,22 +10,10 @@ from src.application.common.exceptions import (
     NotFoundError,
     PermissionDeniedError,
 )
-from src.config import config
+from src.presentation.api.middlewares.cors_policy import is_allowed_cors_origin
 from src.presentation.schemas.api_schemas.response_schemas import ErrorResponse
 
 logger = logging.getLogger(__name__)
-
-
-def is_allowed_cors_origin(origin: str) -> bool:
-    """Проверяет, можно ли вернуть CORS headers для origin."""
-    allow_origins = {
-        item.strip()
-        for item in config.CORS_ALLOW_ORIGINS.split(",")
-        if item.strip()
-    }
-    if origin in allow_origins:
-        return True
-    return bool(config.CORS_ALLOW_ORIGIN_REGEX and re.fullmatch(config.CORS_ALLOW_ORIGIN_REGEX, origin))
 
 
 def with_cors_headers(request: Request, response: JSONResponse) -> JSONResponse:

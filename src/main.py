@@ -8,6 +8,9 @@ from src.config import config
 
 configure_logging()
 
+# Fail fast: приложение не должно подниматься с секретами-заглушками.
+config.validate_required_secrets()
+
 app = (
     AppCreator()
     .register_routers()

@@ -32,9 +32,21 @@ CORS настроен с `allow_credentials=True`, потому что авто�
 Настройки:
 
 - `CORS_ALLOW_ORIGINS`;
-- `CORS_ALLOW_ORIGIN_REGEX`.
+- `CORS_ALLOW_ORIGIN_REGEX` (по умолчанию `None`).
 
-Для production рекомендуется задавать явные origins вместо широкого regex.
+Regex с localhost больше не подставляется по умолчанию: при cookie-аутентификации с `allow_credentials` это лишний разрешённый origin в проде. Локальные origin уже перечислены в `CORS_ALLOW_ORIGINS`.
+
+### Проверка Origin (CSRF)
+
+CSRF-токена нет, аутентификация построена на cookie с `SameSite=lax`. `OriginCheckMiddleware` дополнительно отклоняет состояние-меняющие запросы (всё кроме `GET`/`HEAD`/`OPTIONS`), пришедшие с origin вне списка разрешённых:
+
+```text
+CSRF_ENFORCE_ORIGIN=true
+```
+
+Запросы без заголовка `Origin` пропускаются: их шлют не браузеры.
+
+**Важно при выкате:** `CORS_ALLOW_ORIGINS` теперь влияет не только на CORS-заголовки, но и на приём запросов. Если в `.env` не указан реальный origin фронтенда, состояние-меняющие запросы начнут получать 403.
 
 ## Rate Limit
 
@@ -60,9 +72,25 @@ Rate limit реализован через Redis middleware.
 | `RATE_LIMIT_EXECUTOR_REQUESTS` | лимит executor |
 | `RATE_LIMIT_EXECUTOR_WINDOW_SECONDS` | окно executor |
 
-IP клиента берется из `X-Forwarded-For` или `X-Real-IP`, если `TRUST_PROXY_HEADERS=true`.
+Лимит считается по сессии для авторизованных запросов и по IP для остальных: иначе один пользователь обходил лимит генерации сменой адреса, а пользователи за общим NAT мешали друг другу. Токен в ключ в открытом виде не попадает.
 
-Важно: доверять proxy headers можно только если API недоступно напрямую из интернета, а запросы идут через ваш reverse proxy.
+IP клиента берется из `X-Forwarded-For` или `X-Real-IP`, если `TRUST_PROXY_HEADERS=true`. Список доверенных прокси задаётся отдельно:
+
+```text
+TRUSTED_PROXY_IPS=10.0.0.1,10.0.0.2
+```
+
+Пустое значение сохраняет прежнее поведение «верим любому». Заполненный список закрывает подмену IP при обходе reverse proxy.
+
+### Поведение при недоступности Redis
+
+Раньше недоступность Redis означала пропуск запроса без счётчика. Теперь это решает политика:
+
+```text
+RATE_LIMIT_FAIL_OPEN_POLICIES=default,auth
+```
+
+Политики из списка пропускаются (fail-open), остальные - `generation` и `executor` - отклоняются с 429 (fail-closed). Эти два маршрута стоят денег и ходят наружу, поэтому без счётчика их пускать нельзя.
 
 ## Лимит размера запросов
 
@@ -104,7 +132,13 @@ AGENT_LLM_TIMEOUT_SECONDS=900
 
 ## SSRF-защита executor
 
-Executor выполняет запросы к внешнему target API. Это потенциальный SSRF-риск, поэтому `ExecuteE2ETestUseCase` валидирует `base_url`.
+Executor выполняет запросы к внешнему target API. Это потенциальный SSRF-риск, поэтому защита построена в три рубежа (`src/infrastructure/http_client/ssrf_guard.py`):
+
+1. `ExecuteTestUseCase` валидирует `base_url` перед запуском теста.
+2. `ensure_relative_endpoint` запрещает абсолютный URL в `step.path`. Путь шага сочиняет LLM, а httpx игнорирует `base_url`, если получает абсолютный URL, - без этой проверки одна строка в сгенерированном тесте обходила первый рубеж и уводила заголовки воркспейса на чужой хост.
+3. `EXECUTOR_REVALIDATE_EACH_REQUEST=true` перепроверяет адрес перед каждым запросом шага, сужая окно DNS-rebinding с длительности прогона до одного соединения.
+
+Редиректы целевого API выключены (`EXECUTOR_FOLLOW_REDIRECTS=false`): иначе целевой сервер уводил бы запрос вместе с заголовками воркспейса на внутренний адрес в обход проверки `base_url`. Полную защиту от DNS-rebinding даёт только egress-прокси на уровне инфраструктуры.
 
 По умолчанию запрещены:
 
@@ -124,6 +158,14 @@ EXECUTOR_ALLOW_PRIVATE_BASE_URLS=true
 ```
 
 Это снижает безопасность и должно использоваться только в доверенной внутренней среде.
+
+Жёсткое ограничение по хостам задаётся отдельно:
+
+```text
+EXECUTOR_ALLOWED_HOSTS=api.example.com,staging.example.com
+```
+
+Пустое значение означает «ограничения по списку нет».
 
 ## Заголовки безопасности
 
@@ -206,11 +248,27 @@ sudo systemctl reload nginx
 - execution failures;
 - generation failures.
 
-Секреты в логи выводиться не должны. Executor маскирует чувствительные ключи.
+Секреты в логи выводиться не должны. Executor маскирует чувствительные ключи, включая DEBUG-ветку с полными заголовками запроса и ответа.
+
+`INFRA_LOG_LEVEL` по умолчанию `INFO`, а не `DEBUG`: под DEBUG в лог уходят заголовки и тела запросов к целевому API пользователя. Включайте DEBUG точечно и осознанно.
+
+`/metrics` раскрывает список хендлеров и профиль трафика. Если endpoint не закрыт на уровне reverse proxy, задайте:
+
+```text
+METRICS_TOKEN=<секрет>
+```
+
+Тогда метрики отдаются только по заголовку `X-Metrics-Token`.
 
 ## Практический чеклист production
 
-- `SECRET_KEY` задан и не равен `unset`.
+- `SECRET_KEY` задан и не равен `unset`. Приложение падает на старте, если это не так (`Config.validate_required_secrets`).
+- `TIMEWEB_API_KEY` задан, если `AGENT_LLM_PROVIDER=timeweb`.
+- `CORS_ALLOW_ORIGINS` содержит реальный origin фронтенда: от него зависит и CORS, и проверка Origin.
+- `TRUSTED_PROXY_IPS` заполнен адресами reverse proxy.
+- `INFRA_LOG_LEVEL=INFO`.
+- `METRICS_TOKEN` задан либо `/metrics` закрыт на reverse proxy.
+- `EXECUTOR_FOLLOW_REDIRECTS=false`.
 - `AUTH_COOKIE_SECURE=true`.
 - API доступно только через reverse proxy.
 - `TRUST_PROXY_HEADERS=true` только при закрытом прямом доступе к API.

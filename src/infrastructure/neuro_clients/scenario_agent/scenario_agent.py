@@ -1,10 +1,10 @@
 import logging
-import pathlib
 import re
 
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage
 from langchain_core.prompts import ChatPromptTemplate
 
+from src.infrastructure.neuro_clients.system_messages import load_system_message
 from src.application.interfaces.llm import IAgentChatModelFactory
 from src.application.interfaces.spec_context import ISpecContext
 from src.infrastructure.neuro_clients.agent_chat_model_factory import create_agent_chat_model_factory
@@ -18,14 +18,8 @@ NO_ENDPOINTS_MESSAGE = "Нет релевантных эндпоинтов в к
 class ScenarioAgentClient:
     def __init__(self, model_factory: IAgentChatModelFactory | None = None):
         self.model = (model_factory or create_agent_chat_model_factory()).create()
-        self.__build_system_message()
+        self.system_message = load_system_message(__file__)
 
-    def __build_system_message(self):
-        """Формирует системное сообщение для LLM-агента."""
-        _path = pathlib.Path(__file__).parent.absolute()
-        with open(str(_path.as_posix()) + "/system_message.txt", "r", encoding="utf-8") as file:
-            read_system_message = file.read()
-        self.system_message = SystemMessage(read_system_message)
 
     @staticmethod
     def _search_query(content: str) -> str:

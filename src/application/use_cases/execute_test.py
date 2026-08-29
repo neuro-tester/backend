@@ -1,59 +1,30 @@
-import ipaddress
 import logging
-import socket
-from urllib.parse import urlparse
 
 from src.application.common.exceptions import ApplicationError, NotFoundError, PermissionDeniedError
-from src.config import config
 from src.application.dto.tests import ExecuteTestCommand, SavedTest
 from src.application.interfaces.repositories import ITestsRepository, IWorkspacesRepository
 from src.application.interfaces.test_executor import ITestExecutor
 from src.domain.entities.tests import TestScenario
+from src.infrastructure.http_client.ssrf_guard import UnsafeTargetError, validate_target_url
 
 logger = logging.getLogger(__name__)
 
 
-class ExecuteE2ETestUseCase:
+class ExecuteTestUseCase:
+    """Запуск сохраненного теста любого вида против целевого API пользователя."""
+
     def __init__(self, tests: ITestsRepository, workspaces: IWorkspacesRepository, executor: ITestExecutor):
         self.tests = tests
         self.workspaces = workspaces
         self.executor = executor
 
     @staticmethod
-    def _validate_base_url(base_url: str) -> None:
+    async def _validate_base_url(base_url: str) -> None:
         """Защищает executor от SSRF в приватные/локальные адреса."""
-        parsed = urlparse(base_url)
-        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-            logger.warning("executor_base_url_rejected reason=invalid_url")
-            raise ApplicationError("Base URL must be an absolute http(s) URL")
-
-        if config.EXECUTOR_ALLOW_PRIVATE_BASE_URLS:
-            return
-
-        hostname = parsed.hostname.lower()
-        if hostname in {"localhost", "host.docker.internal"}:
-            logger.warning("executor_base_url_rejected reason=blocked_hostname host=%s", hostname)
-            raise ApplicationError("Private executor base URL is not allowed")
-
-        default_port = 443 if parsed.scheme == "https" else 80
         try:
-            addresses = {info[4][0] for info in socket.getaddrinfo(hostname, parsed.port or default_port)}
-        except socket.gaierror:
-            logger.warning("executor_base_url_rejected reason=resolve_failed host=%s", hostname)
-            raise ApplicationError("Base URL host cannot be resolved")
-
-        for address in addresses:
-            ip_address = ipaddress.ip_address(address)
-            if (
-                ip_address.is_private
-                or ip_address.is_loopback
-                or ip_address.is_link_local
-                or ip_address.is_multicast
-                or ip_address.is_reserved
-                or ip_address.is_unspecified
-            ):
-                logger.warning("executor_base_url_rejected reason=private_address host=%s address=%s", hostname, address)
-                raise ApplicationError("Private executor base URL is not allowed")
+            await validate_target_url(base_url)
+        except UnsafeTargetError as error:
+            raise ApplicationError(str(error)) from error
 
     async def execute(self, command: ExecuteTestCommand) -> SavedTest:
         """
@@ -76,6 +47,7 @@ class ExecuteE2ETestUseCase:
             user_id=saved_test.user_id,
             test_name=saved_test.test_name,
             test=saved_test.test,
+            test_type=saved_test.test_type,
         )
         if not command.is_admin and not test_entity.belongs_to(command.user_id):
             logger.warning(
@@ -95,7 +67,7 @@ class ExecuteE2ETestUseCase:
         if not base_url:
             logger.warning("test_execution_base_url_missing test_id=%s owner_id=%s", command.test_id, saved_test.user_id)
             raise ApplicationError("Base URL is not configured")
-        self._validate_base_url(base_url)
+        await self._validate_base_url(base_url)
 
         headers = dict(workspace.headers or {})
         if command.auth_token:

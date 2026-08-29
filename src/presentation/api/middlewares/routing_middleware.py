@@ -123,24 +123,24 @@ class Router:
     def get(self, path: str, response_model: Type[Any] = None, *, summary: str | None = None,
             dependencies: Sequence[params.Depends] | None = None, **kwargs):
         """Регистрирует GET-обработчик с унифицированной схемой ответа."""
-        return self.__api_method(self.router.get, path, response_model, summary, dependencies, **kwargs)
+        return self.__api_method(self.router.get, path, response_model, dependencies=dependencies, summary=summary, **kwargs)
 
     def post(self, path: str, response_model: Type[Any] = None, *, summary: str | None = None,
              dependencies: Sequence[params.Depends] | None = None, **kwargs):
         """Регистрирует POST-обработчик с унифицированной схемой ответа."""
-        return self.__api_method(self.router.post, path, response_model, summary, dependencies, **kwargs)
+        return self.__api_method(self.router.post, path, response_model, dependencies=dependencies, summary=summary, **kwargs)
 
     def put(self, path: str, response_model: Type[Any] = None, *, summary: str | None = None,
             dependencies: Sequence[params.Depends] | None = None, **kwargs):
         """Регистрирует PUT-обработчик с унифицированной схемой ответа."""
-        return self.__api_method(self.router.put, path, response_model, summary, dependencies, **kwargs)
+        return self.__api_method(self.router.put, path, response_model, dependencies=dependencies, summary=summary, **kwargs)
 
     def patch(self, path: str, response_model: Type[Any] = None, *, summary: str | None = None,
               dependencies: Sequence[params.Depends] | None = None, **kwargs):
         """Регистрирует PATCH-обработчик с унифицированной схемой ответа."""
-        return self.__api_method(self.router.patch, path, response_model, summary, dependencies, **kwargs)
+        return self.__api_method(self.router.patch, path, response_model, dependencies=dependencies, summary=summary, **kwargs)
 
     def delete(self, path: str, response_model: Type[Any] = None, *, summary: str | None = None,
                dependencies: Sequence[params.Depends] | None = None, **kwargs):
         """Регистрирует DELETE-обработчик с унифицированной схемой ответа."""
-        return self.__api_method(self.router.delete, path, response_model, summary, dependencies, **kwargs)
+        return self.__api_method(self.router.delete, path, response_model, dependencies=dependencies, summary=summary, **kwargs)

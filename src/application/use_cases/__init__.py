@@ -1,50 +1,7 @@
-from src.application.use_cases.auth import LoginUserUseCase, RefreshTokenUseCase, RegisterUserUseCase
-from src.application.use_cases.execute_test import ExecuteE2ETestUseCase
-from src.application.use_cases.generate_test import GenerateE2ETestUseCase
-from src.application.use_cases.manage_files import (
-    DeleteUserFileUseCase,
-    DownloadUserFileUseCase,
-    GetUserFileUseCase,
-    GetUserFilesUseCase,
-    UploadUserFileUseCase,
-)
-from src.application.use_cases.manage_tests import (
-    CreateTestUseCase,
-    DeleteTestUseCase,
-    GetTestUseCase,
-    GetUserTestsUseCase,
-    RenameTestUseCase,
-    UpdateTestUseCase,
-)
-from src.application.use_cases.manage_users import (
-    DeleteUserUseCase,
-    GetUserUseCase,
-    GetUsersUseCase,
-    UpdateUserUseCase,
-)
-from src.application.use_cases.manage_workspaces import GetWorkspaceUseCase, UpdateWorkspaceUseCase
+"""Сценарии использования приложения.
 
-__all__ = [
-    "CreateTestUseCase",
-    "DeleteTestUseCase",
-    "DeleteUserUseCase",
-    "DeleteUserFileUseCase",
-    "DownloadUserFileUseCase",
-    "ExecuteE2ETestUseCase",
-    "GenerateE2ETestUseCase",
-    "GetTestUseCase",
-    "GetUserUseCase",
-    "GetUserFileUseCase",
-    "GetUserFilesUseCase",
-    "GetUserTestsUseCase",
-    "GetUsersUseCase",
-    "GetWorkspaceUseCase",
-    "LoginUserUseCase",
-    "RefreshTokenUseCase",
-    "RegisterUserUseCase",
-    "RenameTestUseCase",
-    "UpdateTestUseCase",
-    "UpdateUserUseCase",
-    "UpdateWorkspaceUseCase",
-    "UploadUserFileUseCase",
-]
+Пакет намеренно ничего не ре-экспортирует: раньше `__init__` тянул сюда все
+use case разом, поэтому импорт любого одного модуля (например, чистого
+`normalize_tests`) поднимал всю цепочку langchain-зависимостей. Импортируйте
+конкретный модуль: `from src.application.use_cases.manage_tests import ...`.
+"""

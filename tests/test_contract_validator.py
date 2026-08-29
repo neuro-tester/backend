@@ -9,6 +9,7 @@ import json
 import pytest
 
 from src.domain.services.openapi_index import build_index
+from src.domain.entities.tests import TestType as TType
 from src.domain.services.test_contract_validator import validate_generated_test
 
 SPEC = {
@@ -201,3 +202,56 @@ class TestDegradedInputs:
         assert validate_generated_test({}, index)["issues"] == []
         assert validate_generated_test({"scenarios": "oops"}, index)["issues"] == []
         assert validate_generated_test({"scenarios": [{"steps": ["oops"]}]}, index)["issues"] == []
+
+
+class TestScenarioShapeByType:
+    """Проверка длины сценария против профиля вида тестирования.
+
+    Без явного test_type правило длины не применяется: вызывающий код о видах
+    ничего не сказал, и придумывать за него профиль нельзя.
+    """
+
+    def test_length_is_not_checked_without_test_type(self, index):
+        result = validate_generated_test(_test_of({"method": "GET", "path": "/users"}), index)
+
+        assert not any(issue["type"] == "scenario_length_mismatch" for issue in result["issues"])
+
+    def test_single_step_is_valid_for_unit(self, index):
+        result = validate_generated_test(
+            _test_of({"method": "GET", "path": "/users"}), index, TType.UNIT
+        )
+
+        assert not any(issue["type"] == "scenario_length_mismatch" for issue in result["issues"])
+
+    def test_single_step_is_too_short_for_e2e(self, index):
+        result = validate_generated_test(
+            _test_of({"method": "GET", "path": "/users"}), index, TType.E2E
+        )
+
+        issues = [issue for issue in result["issues"] if issue["type"] == "scenario_length_mismatch"]
+        assert len(issues) == 1
+        assert issues[0]["severity"] == "blocking"
+
+    def test_chain_is_too_long_for_unit(self, index):
+        result = validate_generated_test(
+            _test_of(
+                {"method": "GET", "path": "/users"},
+                {"method": "GET", "path": "/users"},
+                {"method": "GET", "path": "/users"},
+            ),
+            index,
+            TType.UNIT,
+        )
+
+        issues = [issue for issue in result["issues"] if issue["type"] == "scenario_length_mismatch"]
+        assert len(issues) == 1
+        assert "ровно 1" in issues[0]["planned_reference"]
+
+    def test_two_steps_fit_integration(self, index):
+        result = validate_generated_test(
+            _test_of({"method": "GET", "path": "/users"}, {"method": "GET", "path": "/users"}),
+            index,
+            TType.INTEGRATION,
+        )
+
+        assert not any(issue["type"] == "scenario_length_mismatch" for issue in result["issues"])

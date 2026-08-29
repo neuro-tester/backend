@@ -9,6 +9,8 @@ import logging
 import re
 from typing import Any
 
+from src.domain.services.test_type_profiles import profile_for
+from src.domain.entities.tests import TestType
 from src.domain.services.openapi_index import OpenApiIndex
 
 logger = logging.getLogger(__name__)
@@ -161,7 +163,46 @@ def _validate_step(
     return issues
 
 
-def validate_generated_test(test: dict[str, Any], index: OpenApiIndex | None) -> dict[str, Any]:
+def _validate_scenario_shape(
+    scenario_index: int,
+    steps: list[Any],
+    test_type: TestType | None,
+) -> list[dict[str, Any]]:
+    """Проверяет длину сценария против профиля вида тестирования.
+
+    Без этой проверки UNIT-режим ничем не отличался от e2e на выходе:
+    инструкция про один шаг была только просьбой в промте.
+
+    Без явного `test_type` проверка не выполняется: подставлять сюда профиль
+    по умолчанию значило бы придумывать правило длины там, где вызывающий код
+    о видах тестирования ничего не сказал.
+    """
+    if test_type is None:
+        return []
+
+    profile = profile_for(test_type)
+    count = len(steps)
+    if profile.min_steps <= count <= profile.max_steps:
+        return []
+
+    return [
+        _issue(
+            "scenario_length_mismatch",
+            f"Сценарий содержит {count} шаг(ов), а для вида {profile.test_type} "
+            f"ожидается {profile.step_range}",
+            scenario_index,
+            None,
+            planned_reference=profile.step_range,
+            generated_reference=str(count),
+        )
+    ]
+
+
+def validate_generated_test(
+    test: dict[str, Any],
+    index: OpenApiIndex | None,
+    test_type: TestType | None = None,
+) -> dict[str, Any]:
     """Проверяет тест против спецификации и возвращает результат в формате чекера.
 
     Пустой индекс означает, что спецификация недоступна: в этом случае
@@ -186,6 +227,8 @@ def validate_generated_test(test: dict[str, Any], index: OpenApiIndex | None) ->
         steps = scenario.get("steps")
         if not isinstance(steps, list):
             continue
+
+        issues.extend(_validate_scenario_shape(scenario_index, steps, test_type))
 
         for step_index, step in enumerate(steps):
             if not isinstance(step, dict):

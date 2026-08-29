@@ -3,11 +3,11 @@ import logging
 from fastapi import Depends
 from fastapi_cache import FastAPICache
 
-from src.application.common.exceptions import NotFoundError
+from src.application.common.exceptions import NotFoundError, PermissionDeniedError
 from src.application.dto.generation import GeneratedTest, GenerateTestCommand
 from src.application.dto.neuro import JSONAgentStructured
 from src.application.interfaces.repositories import ITestsRepository
-from src.application.use_cases.generate_and_validate_test import GenerateAndValidateE2ETestUseCase
+from src.application.use_cases.regenerate_test import RegenerateTestFromResultsUseCase
 from src.application.use_cases.generate_test import (
     GenerateE2ETestUseCase,
     GenerateIntegrationTestUseCase,
@@ -20,7 +20,7 @@ from src.presentation.api.dependencies import (
     get_generate_unit_test_use_case,
 )
 from src.presentation.api.dependencies.repositories import get_tests_repository
-from src.presentation.api.dependencies.use_cases import get_generate_and_validate_e2e_test_use_case
+from src.presentation.api.dependencies.use_cases import get_regenerate_test_use_case
 from src.presentation.api.middlewares.routing_middleware import Router
 from src.presentation.schemas.api_schemas.neuro_schemas import JSONAgentData, PromptSchema
 
@@ -91,17 +91,29 @@ async def generate_e2e_sequence(
     return _to_response(generated)
 
 
-@router.post("/e2e/improve/{test_id}", response_model=JSONAgentData)
-async def improve_e2e_test(
+async def _improve_test(
     test_id: str,
-    current_user=Depends(get_current_user),
-    use_case: GenerateAndValidateE2ETestUseCase = Depends(get_generate_and_validate_e2e_test_use_case),
-    tests_repo: ITestsRepository = Depends(get_tests_repository),
-):
+    current_user,
+    use_case: RegenerateTestFromResultsUseCase,
+    tests_repo: ITestsRepository,
+) -> JSONAgentData:
+    """Перегенерация сохранённого теста по разбору его прошлого прогона."""
     saved_test = await tests_repo.get(test_id)
 
     if not saved_test:
         raise NotFoundError("Тест не найден")
+
+    # Владение проверяется здесь, а не в use case: маршрут берет user_id из самого
+    # теста, поэтому без этой проверки любой авторизованный пользователь может
+    # перезаписать чужой тест и запустить генерацию по чужим файлам спецификации.
+    if not current_user.is_admin() and saved_test.user_id != current_user.id:
+        logger.warning(
+            "improve_test_denied test_id=%s owner_id=%s requester_id=%s",
+            test_id,
+            saved_test.user_id,
+            current_user.id,
+        )
+        raise PermissionDeniedError("Нет доступа к тестовому сценарию")
 
     command = GenerateTestCommand(
         user_id=saved_test.user_id,
@@ -117,3 +129,28 @@ async def improve_e2e_test(
     await FastAPICache.clear(namespace="tests")
 
     return _to_response(generated)
+
+
+@router.post("/improve/{test_id}", response_model=JSONAgentData)
+async def improve_test(
+    test_id: str,
+    current_user=Depends(get_current_user),
+    use_case: RegenerateTestFromResultsUseCase = Depends(get_regenerate_test_use_case),
+    tests_repo: ITestsRepository = Depends(get_tests_repository),
+):
+    return await _improve_test(test_id, current_user, use_case, tests_repo)
+
+
+# Прежний путь остаётся алиасом на один релиз: фронтенд переключается сразу,
+# внешние интеграции - в своём темпе. Вид теста всегда брался из самого теста,
+# поэтому "e2e" в пути ничего не означал и до этого. Отдельная функция, а не
+# второй декоратор: Router оборачивает ответ, и стек декораторов обернул бы его дважды.
+@router.post("/e2e/improve/{test_id}", response_model=JSONAgentData, include_in_schema=False)
+async def improve_e2e_test_deprecated(
+    test_id: str,
+    current_user=Depends(get_current_user),
+    use_case: RegenerateTestFromResultsUseCase = Depends(get_regenerate_test_use_case),
+    tests_repo: ITestsRepository = Depends(get_tests_repository),
+):
+    logger.info("deprecated_route_used path=/generation-sequences/e2e/improve test_id=%s", test_id)
+    return await _improve_test(test_id, current_user, use_case, tests_repo)

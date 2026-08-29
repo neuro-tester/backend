@@ -1,8 +1,11 @@
+from src.application.dto.generation import RetryPolicy
 from src.application.services_agents.result_checker import ResultCheckerAgentService
-from src.application.use_cases.generate_and_validate_test import GenerateAndValidateE2ETestUseCase
+from src.config import config
+from src.application.use_cases.generation_pipeline import GenerationPipeline
+from src.application.use_cases.regenerate_test import RegenerateTestFromResultsUseCase
 from src.infrastructure.neuro_clients.result_checker.result_checker import ResultCheckerAgentClient
 from src.application.use_cases.auth import LoginUserUseCase, RefreshTokenUseCase, RegisterUserUseCase
-from src.application.use_cases.execute_test import ExecuteE2ETestUseCase
+from src.application.use_cases.execute_test import ExecuteTestUseCase
 from src.application.use_cases.generate_test import (
     GenerateE2ETestUseCase,
     GenerateIntegrationTestUseCase,
@@ -40,14 +43,14 @@ from src.application.use_cases.manage_workspaces import GetWorkspaceUseCase, Upd
 from src.application.services_agents.correct_checker import CorrectCheckerAgentService
 from src.application.services_agents.flow_control import FlowControlService
 from src.application.services_agents.json_agent import JsonAgentService
-from src.application.services_agents.promt_agent import PromptAgentService
+from src.application.services_agents.prompt_agent import PromptAgentService
 from src.application.services_agents.scenario_agent import ScenarioAgentService
 from src.infrastructure.http_client.test_executor import TestExecutor
 from src.infrastructure.notifications import TelegramNotificationService
 from src.infrastructure.neuro_clients.correct_checker.correct_checker import CorrectCheckerAgent
 from src.infrastructure.neuro_clients.flow_control import FlowControl
 from src.infrastructure.neuro_clients.json_agent.json_agent import JsonAgentClient
-from src.infrastructure.neuro_clients.promt_agent.prompt_agent import PromptAgentClient
+from src.infrastructure.neuro_clients.prompt_agent.prompt_agent import PromptAgentClient
 from src.infrastructure.neuro_clients.scenario_agent.scenario_agent import ScenarioAgentClient
 from src.infrastructure.repositories.access_requests_repository import AccessRequestsRepository
 from src.infrastructure.repositories.auth_repository import AuthRepository
@@ -162,16 +165,29 @@ async def get_delete_test_use_case() -> DeleteTestUseCase:
     return DeleteTestUseCase(TestsRepository())
 
 
-def _build_generation_use_case(use_case_class):
-    """Собирает use case генерации: агентная цепочка одинакова для всех видов тестов."""
-    return use_case_class(
+def _build_generation_pipeline() -> GenerationPipeline:
+    """Собирает агентную часть генерации, общую для всех видов тестов."""
+    # Один клиент prompt-агента на конвейер: раньше их создавалось два, и каждый
+    # читал system_message.txt с диска и поднимал новый клиент модели.
+    prompt_agent_client = PromptAgentClient()
+    return GenerationPipeline(
         files=UserFilesRepository(FilesRepository(), S3Repository()),
-        tests=TestsRepository(),
-        prompt_generator=PromptAgentService(PromptAgentClient()),
-        flow_generator=FlowControlService(FlowControl(PromptAgentClient())),
+        prompt_generator=PromptAgentService(prompt_agent_client),
+        flow_generator=FlowControlService(FlowControl(prompt_agent_client)),
         scenario_generator=ScenarioAgentService(ScenarioAgentClient()),
         json_generator=JsonAgentService(JsonAgentClient()),
+        fanout_enabled=config.GENERATION_FANOUT_ENABLED,
+        scenario_concurrency=config.GENERATION_SCENARIO_CONCURRENCY,
+    )
+
+
+def _build_generation_use_case(use_case_class):
+    """Собирает use case генерации конкретного вида тестирования."""
+    return use_case_class(
+        tests=TestsRepository(),
+        pipeline=_build_generation_pipeline(),
         correctness_checker=CorrectCheckerAgentService(CorrectCheckerAgent()),
+        retry_policy=RetryPolicy.from_config(config),
     )
 
 
@@ -187,18 +203,13 @@ async def get_generate_integration_test_use_case() -> GenerateIntegrationTestUse
     return _build_generation_use_case(GenerateIntegrationTestUseCase)
 
 
-async def get_execute_e2e_test_use_case() -> ExecuteE2ETestUseCase:
-    return ExecuteE2ETestUseCase(TestsRepository(), WorkspacesRepository(), TestExecutor())
+async def get_execute_test_use_case() -> ExecuteTestUseCase:
+    return ExecuteTestUseCase(TestsRepository(), WorkspacesRepository(), TestExecutor())
 
-async def get_generate_and_validate_e2e_test_use_case() -> GenerateAndValidateE2ETestUseCase:
-    return GenerateAndValidateE2ETestUseCase(
-        files=UserFilesRepository(FilesRepository(), S3Repository()),
+async def get_regenerate_test_use_case() -> RegenerateTestFromResultsUseCase:
+    return RegenerateTestFromResultsUseCase(
         tests=TestsRepository(),
-        prompt_generator=PromptAgentService(PromptAgentClient()),
-        flow_generator=FlowControlService(FlowControl(PromptAgentClient())),
-        scenario_generator=ScenarioAgentService(ScenarioAgentClient()),
-        json_generator=JsonAgentService(JsonAgentClient()),
-        # correctness_checker=CorrectCheckerAgentService(CorrectCheckerAgent()),
-        result_checker=ResultCheckerAgentService(ResultCheckerAgentClient())
+        pipeline=_build_generation_pipeline(),
+        result_checker=ResultCheckerAgentService(ResultCheckerAgentClient()),
     )
 

@@ -27,6 +27,14 @@ SOFT_ISSUE_TYPES = {
     "logic_error",
 }
 
+# Подмножество мягких типов, которое можно поднять до блокирующего политикой
+# GENERATION_RETRY_ON_COVERAGE_GAP. Пропущенные и лишние шаги сюда не входят:
+# они мягкие по другой причине - тест остается исполнимым.
+COVERAGE_ISSUE_TYPES = {
+    "coverage_gap",
+    "insufficient_coverage",
+}
+
 SOFT_ISSUE_MARKERS = (
     "недостаточное покрытие",
     "непокрыт",
@@ -120,13 +128,22 @@ def explicit_severity(issue: dict[str, Any]) -> bool | None:
     return None
 
 
-def is_soft_nonblocking_issue(issue: dict[str, Any]) -> bool:
-    """Можно ли пропустить issue без перегенерации."""
+def is_soft_nonblocking_issue(issue: dict[str, Any], coverage_is_blocking: bool = False) -> bool:
+    """Можно ли пропустить issue без перегенерации.
+
+    `coverage_is_blocking` поднимает замечания о покрытии до блокирующих. По
+    умолчанию выключено: покрытие - вопрос полноты, а не исполнимости, и
+    падать из-за него там, где тест рабочий, дороже, чем недобрать кейсов.
+    Явный `severity` от чекера все равно имеет приоритет.
+    """
     severity = explicit_severity(issue)
     if severity is not None:
         return not severity
 
     issue_type = str(issue.get("type") or "").strip().lower()
+    if coverage_is_blocking and issue_type in COVERAGE_ISSUE_TYPES:
+        return False
+
     if issue_type in SOFT_ISSUE_TYPES and not has_blocking_marker(issue):
         return True
 
@@ -135,7 +152,7 @@ def is_soft_nonblocking_issue(issue: dict[str, Any]) -> bool:
     return has_soft_marker and not has_blocking_marker(issue)
 
 
-def blocking_issues(checker_result: Any) -> list[dict[str, Any]]:
+def blocking_issues(checker_result: Any, coverage_is_blocking: bool = False) -> list[dict[str, Any]]:
     """Отбирает замечания, требующие перегенерации."""
     if not checker_found_issues(checker_result):
         return []
@@ -144,11 +161,15 @@ def blocking_issues(checker_result: Any) -> list[dict[str, Any]]:
     if not isinstance(issues, list):
         return []
 
-    return [issue for issue in issues if isinstance(issue, dict) and not is_soft_nonblocking_issue(issue)]
+    return [
+        issue
+        for issue in issues
+        if isinstance(issue, dict) and not is_soft_nonblocking_issue(issue, coverage_is_blocking)
+    ]
 
 
-def has_blocking_issues(checker_result: Any) -> bool:
-    return bool(blocking_issues(checker_result))
+def has_blocking_issues(checker_result: Any, coverage_is_blocking: bool = False) -> bool:
+    return bool(blocking_issues(checker_result, coverage_is_blocking))
 
 
 def merge_checker_results(*results: Any) -> dict[str, Any]:
@@ -179,6 +200,7 @@ def merge_checker_results(*results: Any) -> dict[str, Any]:
 
 __all__ = [
     "BLOCKING_ISSUE_MARKERS",
+    "COVERAGE_ISSUE_TYPES",
     "SOFT_ISSUE_MARKERS",
     "SOFT_ISSUE_TYPES",
     "blocking_issues",

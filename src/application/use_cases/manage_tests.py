@@ -113,6 +113,7 @@ class UpdateTestUseCase:
             user_id=saved_test.user_id,
             test_name=saved_test.test_name,
             test=saved_test.test,
+            test_type=saved_test.test_type,
         )
         if not is_admin and not test_entity.belongs_to(user_id):
             logger.warning("test_update_denied test_id=%s owner_id=%s requester_id=%s", test_id, saved_test.user_id, user_id)

@@ -4,8 +4,8 @@ from fastapi import Depends, Query
 from fastapi_cache import FastAPICache
 
 from src.application.dto.tests import ExecuteTestCommand
-from src.application.use_cases.execute_test import ExecuteE2ETestUseCase
-from src.presentation.api.dependencies import get_current_user, get_execute_e2e_test_use_case
+from src.application.use_cases.execute_test import ExecuteTestUseCase
+from src.presentation.api.dependencies import get_current_user, get_execute_test_use_case
 from src.presentation.api.middlewares.routing_middleware import Router
 from src.presentation.schemas.api_schemas.tests_schemas import TestSchema
 
@@ -23,7 +23,7 @@ async def start_sending_requests(
         base_url: str | None = Query(default=None),
         auth_token: str | None = Query(default=None),
         current_user=Depends(get_current_user),
-        use_case: ExecuteE2ETestUseCase = Depends(get_execute_e2e_test_use_case),
+        use_case: ExecuteTestUseCase = Depends(get_execute_test_use_case),
 ):
     updated = await use_case.execute(
         ExecuteTestCommand(

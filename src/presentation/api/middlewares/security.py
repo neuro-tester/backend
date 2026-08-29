@@ -8,6 +8,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse, Response
 
 from src.config import config
+from src.presentation.api.middlewares.cors_policy import is_allowed_cors_origin
 from src.presentation.api.middlewares.rate_limiter import get_client_ip, normalized_path
 
 logger = logging.getLogger(__name__)
@@ -74,6 +75,44 @@ class RequestTimeoutMiddleware(BaseHTTPMiddleware):
                     "details": "Request processing timeout",
                 },
             )
+
+
+class OriginCheckMiddleware(BaseHTTPMiddleware):
+    """Отклоняет состояние-меняющие запросы с чужого origin.
+
+    Аутентификация построена на cookie и CSRF-токена нет, поэтому единственной
+    защитой остается SameSite=lax. Проверка Origin закрывает оставшиеся сценарии
+    (например, кросс-сайтовый fetch с credentials).
+
+    Запросы без Origin пропускаются: их шлют не браузеры - curl, серверные
+    интеграции, а также сам браузер для части навигаций.
+    """
+
+    SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+    async def dispatch(self, request: Request, call_next) -> Response:
+        if not config.CSRF_ENFORCE_ORIGIN or request.method in self.SAFE_METHODS:
+            return await call_next(request)
+
+        origin = request.headers.get("origin")
+        if origin and not is_allowed_cors_origin(origin):
+            logger.warning(
+                "request_origin_rejected ip=%s method=%s path=%s",
+                get_client_ip(request),
+                request.method,
+                normalized_path(request),
+            )
+            return JSONResponse(
+                status_code=403,
+                content={
+                    "success": False,
+                    "error_code": 403,
+                    "data": {},
+                    "details": "Request origin is not allowed",
+                },
+            )
+
+        return await call_next(request)
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):

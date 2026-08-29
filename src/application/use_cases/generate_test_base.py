@@ -2,29 +2,24 @@ import logging
 from typing import Any
 
 from src.application.common.exceptions import EmptyGenerationError, GenerationError
-from src.application.dto.generation import GeneratedTest, GenerateTestCommand
-from src.application.dto.tests import CreateTestData
-from src.application.interfaces.agents import (
-    ICorrectCheckerAgentService,
-    IFlowControlService,
-    IJsonAgentService,
-    IPromptAgentService,
-    IScenarioAgentService,
+from src.application.dto.generation import (
+    DEFAULT_RETRY_POLICY,
+    GeneratedTest,
+    GenerateTestCommand,
+    RetryPolicy,
 )
-from src.application.interfaces.repositories import ITestsRepository, IUserFilesRepository
+from src.application.dto.tests import CreateTestData
+from src.application.interfaces.agents import ICorrectCheckerAgentService
+from src.application.interfaces.repositories import ITestsRepository
+from src.application.interfaces.spec_context import ISpecContext
 from src.application.prompts import (
     build_regeneration_prompt,
     build_scenario_generation_prompt,
-    type_instructions,
 )
-from src.application.interfaces.spec_context import ISpecContext
-from src.application.services_agents.spec_context import SpecContextProvider
-from src.application.use_cases.normalize_tests import (
-    normalize_test_credentials,
-    normalize_test_request_targets,
-)
+from src.application.use_cases.generation_pipeline import GenerationPipeline, GenerationPlan
 from src.domain.entities.tests import TestScenario, TestType
 from src.domain.services.checker_policy import blocking_issues, merge_checker_results
+from src.domain.services.coverage_policy import validate_coverage
 from src.domain.services.test_contract_validator import validate_generated_test
 
 logger = logging.getLogger(__name__)
@@ -33,39 +28,38 @@ logger = logging.getLogger(__name__)
 class BaseGenerateTestUseCase:
     """Оркестрация генерации набора тестов, общая для всех видов тестирования.
 
-    Наследники задают только `test_type`: от него зависят инструкции
-    scenario-агента и значение, под которым тест сохраняется.
+    Наследники задают только `test_type`: от него зависят профиль вида
+    тестирования (длина сценариев, целевое количество, матрица покрытия) и
+    значение, под которым тест сохраняется.
 
     Порядок работы:
-      1. Загрузка файлов спецификации пользователя из S3.
-      2. Построение индекса спецификации - один раз на запрос.
-      3. prompt-agent -> flow-control -> scenario-agent -> json-agent.
-      4. Нормализация учетных данных и request target.
-      5. Детерминированная проверка контракта, затем LLM-чекер.
-      6. До MAX_REGENERATION_ATTEMPTS перегенераций по блокирующим замечаниям.
-      7. Сохранение результата.
+      1. Загрузка файлов спецификации и построение индекса - один раз на запрос.
+      2. prompt-agent -> flow-control -> scenario-agent -> json-agent.
+      3. Нормализация учетных данных и request target.
+      4. Детерминированные проверки контракта и покрытия, затем LLM-чекер.
+      5. Перегенерации по блокирующим замечаниям в пределах `retry_policy`.
+      6. Сохранение результата.
+
+    Агентная часть живет в `GenerationPipeline` и общая с перегенерацией по
+    результатам прогона; здесь остаются только проверки и политика повторов.
     """
 
-    MAX_REGENERATION_ATTEMPTS = 2
     test_type: TestType = TestType.E2E
 
     def __init__(
             self,
-            files: IUserFilesRepository,
             tests: ITestsRepository,
-            prompt_generator: IPromptAgentService,
-            flow_generator: IFlowControlService,
-            scenario_generator: IScenarioAgentService,
-            json_generator: IJsonAgentService,
+            pipeline: GenerationPipeline,
             correctness_checker: ICorrectCheckerAgentService,
+            retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY,
     ):
-        self.files = files
         self.tests = tests
-        self.prompt_generator = prompt_generator
-        self.flow_generator = flow_generator
-        self.scenario_generator = scenario_generator
-        self.json_generator = json_generator
+        self.pipeline = pipeline
         self.correctness_checker = correctness_checker
+        self.retry_policy = retry_policy
+
+    def _blocking_issues(self, checker_result: dict[str, Any]) -> list[dict[str, Any]]:
+        return blocking_issues(checker_result, self.retry_policy.retry_on_coverage_gap)
 
     @staticmethod
     def _validate_generated_test(generated_test: dict) -> None:
@@ -77,25 +71,14 @@ class BaseGenerateTestUseCase:
         if not scenarios:
             raise EmptyGenerationError("Не найдено релевантных маршрутов по запросу")
 
-    @staticmethod
-    def _normalize(generated_test: dict[str, Any]) -> dict[str, Any]:
-        """Приводит сгенерированный тест к исполнимому виду.
-
-        `normalize_test_request_targets` убирает расхождение между step.path и
-        устаревшим дублем request.path, который executor всё равно игнорирует.
-        """
-        return normalize_test_request_targets(normalize_test_credentials(generated_test))
-
-    @staticmethod
-    def _format_checker_error(checker_result: dict[str, Any]) -> str:
-        issues = blocking_issues(checker_result)
+    def _format_checker_error(self, checker_result: dict[str, Any]) -> str:
+        issues = self._blocking_issues(checker_result)
         summary = checker_result.get("summary") or "Сгенерированные тесты не прошли проверку качества"
         return f"{summary}. Issues: {issues[:5]}"
 
     async def _generate_and_check(
             self,
-            prompt_result: Any,
-            flow_text: str,
+            plan: GenerationPlan,
             spec_context: ISpecContext,
             regeneration_prompt: str | None = None,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -104,40 +87,67 @@ class BaseGenerateTestUseCase:
             self.test_type,
             regeneration_prompt is not None,
         )
-        scenario_result = await self.scenario_generator.generate(
-            flow_text,
+        generated_test = await self.pipeline.generate(
+            plan,
             spec_context,
+            self.test_type,
             regeneration_prompt=regeneration_prompt,
-            type_instructions=type_instructions(self.test_type),
         )
-        scenario_text = scenario_result.content if hasattr(scenario_result, "content") else str(scenario_result)
-
-        generated_test = await self.json_generator.generate(scenario_text)
-        generated_test = self._normalize(generated_test)
         self._validate_generated_test(generated_test)
 
-        # Детерминированная проверка идёт первой: она бесплатна и точна,
-        # а LLM-чекер добавляет к ней содержательные замечания по замыслу.
-        contract_result = validate_generated_test(generated_test, spec_context.index)
-        llm_result = await self.correctness_checker.check(prompt_result, generated_test)
-        checker_result = merge_checker_results(contract_result, llm_result)
+        # Детерминированные проверки идут первыми: они бесплатны и точны,
+        # а LLM-чекер добавляет к ним содержательные замечания по замыслу.
+        contract_result = validate_generated_test(generated_test, spec_context.index, self.test_type)
+        coverage_result = validate_coverage(generated_test, self.test_type)
+        llm_result = await self.correctness_checker.check(
+            plan.prompt_result,
+            generated_test,
+            test_type=self.test_type,
+        )
+        checker_result = merge_checker_results(contract_result, coverage_result, llm_result)
 
         logger.info(
-            "generation_attempt_completed test_type=%s scenarios=%s contract_issues=%s blocking_issues=%s",
+            "generation_attempt_completed test_type=%s scenarios=%s contract_issues=%s "
+            "coverage_issues=%s blocking_issues=%s",
             self.test_type,
             len(generated_test.get("scenarios", [])),
             len(contract_result.get("issues", [])),
-            len(blocking_issues(checker_result)),
+            len(coverage_result.get("issues", [])),
+            len(self._blocking_issues(checker_result)),
         )
         return generated_test, checker_result
 
-    async def _build_spec_context(self, user_id: int) -> ISpecContext:
-        """Собирает индекс спецификации один раз на весь запрос генерации."""
-        files_raw = await self.files.get_raws_by_user_id(user_id)
-        spec_context = SpecContextProvider()
-        await spec_context.build(files_raw)
-        logger.info("generation_context_loaded user_id=%s files=%s", user_id, len(files_raw))
-        return spec_context
+    async def _generate_with_empty_retry(
+            self,
+            plan: GenerationPlan,
+            spec_context: ISpecContext,
+            regeneration_prompt: str | None = None,
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """Повторяет попытку, если агент вернул пустой набор сценариев.
+
+        Бюджет здесь свой: пустой ответ - это сбой генерации, а не замечание
+        чекера, и тратить на него попытки перегенерации по контракту незачем.
+        """
+        attempts = self.retry_policy.effective_attempts if self.retry_policy.retry_on_empty else 0
+
+        for attempt in range(attempts + 1):
+            try:
+                return await self._generate_and_check(
+                    plan,
+                    spec_context,
+                    regeneration_prompt=regeneration_prompt,
+                )
+            except EmptyGenerationError:
+                if attempt >= attempts:
+                    raise
+                logger.warning(
+                    "generation_empty_retry test_type=%s attempt=%s of=%s",
+                    self.test_type,
+                    attempt + 1,
+                    attempts,
+                )
+
+        raise EmptyGenerationError("Не найдено релевантных маршрутов по запросу")
 
     async def execute(self, command: GenerateTestCommand) -> GeneratedTest:
         """
@@ -155,29 +165,17 @@ class BaseGenerateTestUseCase:
             self.test_type,
             len(command.prompt),
         )
-        spec_context = await self._build_spec_context(command.user_id)
+        spec_context = await self.pipeline.build_spec_context(command.user_id)
+        plan = await self.pipeline.plan(command.prompt, self.test_type)
 
-        prompt_result = await self.prompt_generator.generate(command.prompt)
-        logger.info("generation_prompt_agent_completed user_id=%s", command.user_id)
-
-        flows = await self.flow_generator.generate(prompt_result)
-        flow_text = "\n\n---\n\n".join(flows)
-        logger.info(
-            "generation_flows_completed user_id=%s flows=%s flow_text_length=%s",
-            command.user_id,
-            len(flows),
-            len(flow_text),
-        )
-
-        generated_test, checker_result = await self._generate_and_check(
-            prompt_result,
-            flow_text,
+        generated_test, checker_result = await self._generate_with_empty_retry(
+            plan,
             spec_context,
             regeneration_prompt=build_scenario_generation_prompt(),
         )
 
-        for attempt_number in range(1, self.MAX_REGENERATION_ATTEMPTS + 1):
-            issues = blocking_issues(checker_result)
+        for attempt_number in range(1, self.retry_policy.effective_attempts + 1):
+            issues = self._blocking_issues(checker_result)
             if not issues:
                 break
 
@@ -192,19 +190,21 @@ class BaseGenerateTestUseCase:
                 issues,
                 attempt_number,
             )
-            generated_test, checker_result = await self._generate_and_check(
-                prompt_result,
-                flow_text,
+            generated_test, checker_result = await self._generate_with_empty_retry(
+                plan,
                 spec_context,
                 regeneration_prompt=build_scenario_generation_prompt(regeneration_prompt),
             )
 
-        if blocking_issues(checker_result):
+        remaining_issues = self._blocking_issues(checker_result)
+        if remaining_issues:
             logger.error(
-                "generation_failed user_id=%s test_type=%s blocking_issues=%s",
+                "generation_failed user_id=%s test_type=%s blocking_issues=%s retries_enabled=%s attempts=%s",
                 command.user_id,
                 self.test_type,
-                len(blocking_issues(checker_result)),
+                len(remaining_issues),
+                self.retry_policy.enabled,
+                self.retry_policy.effective_attempts,
             )
             raise GenerationError(self._format_checker_error(checker_result))
 

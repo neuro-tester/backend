@@ -67,17 +67,19 @@ Infrastructure-клиенты:
 10. `test_contract_validator` детерминированно сверяет тест со спецификацией.
 11. Correctness-checker ищет смысловые расхождения; его замечания сливаются с
     замечаниями валидатора через `merge_checker_results`.
-12. При блокирующих проблемах выполняется до двух попыток перегенерации.
+12. При блокирующих проблемах выполняются перегенерации в пределах `RetryPolicy` (по умолчанию до двух).
 13. Итоговый тест сохраняется в MongoDB вместе с `test_type`.
 
 ## Prompt Agent
 
-Prompt-agent получает исходный пользовательский запрос. Его задача - понять цель тестирования и предложить первичные сценарии. Спецификация до него не доходит: контекст подмешивается позже, на этапе scenario-агента.
+Prompt-agent получает исходный пользовательский запрос и профиль вида тестирования (`planning_brief`). Его задача - понять цель тестирования и предложить первичные сценарии нужной формы: для UNIT это набор изолированных проверок, для E2E - сквозные цепочки. Спецификация до него не доходит: контекст подмешивается позже, на этапе scenario-агента.
+
+Профиль вида (длина сценария, целевое количество, матрица покрытия) задан в `src/domain/services/test_type_profiles.py` и разворачивается в текст в `src/application/prompts/profiles.py`. Он доходит до всех четырёх агентов, а не только до scenario-агента.
 
 Системная инструкция:
 
 ```text
-src/infrastructure/neuro_clients/promt_agent/system_message.txt
+src/infrastructure/neuro_clients/prompt_agent/system_message.txt
 ```
 
 Клиент требует вернуть строгий JSON без markdown-разметки.
@@ -176,11 +178,16 @@ JSON-agent не должен менять смысл сценариев. Его 
 
 ## Перегенерация
 
-В `GenerateE2ETestUseCase` задано:
+Политика повторов приходит в `BaseGenerateTestUseCase` из конфига:
 
-```python
-MAX_REGENERATION_ATTEMPTS = 2
+```text
+GENERATION_RETRY_ENABLED=true
+GENERATION_MAX_RETRY_ATTEMPTS=2
+GENERATION_RETRY_ON_COVERAGE_GAP=false
+GENERATION_RETRY_ON_EMPTY=true
 ```
+
+`GENERATION_RETRY_ENABLED=false` или `GENERATION_MAX_RETRY_ATTEMPTS=0` оставляют ровно одну попытку.
 
 Промт перегенерации содержит summary и список конкретных issues. Агенту явно указывается:
 

@@ -1,7 +1,7 @@
 from fastapi import Depends
 
 from src.application.services_agents.json_agent import JsonAgentService
-from src.application.services_agents.promt_agent import PromptAgentService
+from src.application.services_agents.prompt_agent import PromptAgentService
 from src.application.services_agents.scenario_agent import ScenarioAgentService
 from src.application.services_agents.spec_context import SpecContextProvider
 from src.infrastructure.repositories.user_files_repository import UserFilesRepository

@@ -8,9 +8,13 @@ from json import JSONDecodeError
 
 from src.application.dto.neuro import JSONAgentStructured, Scenario, Step
 from src.application.interfaces.test_executor import ITestExecutor
-from src.infrastructure.http_client.base_client import HTTPClient
+from src.infrastructure.http_client.base_client import (
+    HTTPClient,
+    ensure_allowed_method,
+    ensure_relative_endpoint,
+)
+from src.infrastructure.http_client.ssrf_guard import UnsafeTargetError
 
-# PARAM_PATTERN = re.compile(r"\{([^{}]+)\}")
 PARAM_PATTERN = re.compile(r"\{\{([^{}]+)\}\}|\{([^{}]+)\}")
 AUTH_TOKEN_PATHS = (
     "access_token",
@@ -88,49 +92,17 @@ def log_response(response: httpx.Response, request_body: str = None) -> None:
         redact_sensitive(body_preview),
     )
 
-    # При DEBUG можно вывести полные заголовки и тело запроса
+    # При DEBUG выводим заголовки и тело, но только через redact_sensitive:
+    # здесь проходят Authorization и Cookie целевого API пользователя.
     if logger.isEnabledFor(logging.DEBUG):
-        logger.debug("Request headers: %s", dict(response.request.headers))
+        logger.debug("Request headers: %s", redact_sensitive(dict(response.request.headers)))
         if request_body:
-            logger.debug("Request body: %s", request_body)
-        logger.debug("Response headers: %s", dict(response.headers))
+            logger.debug("Request body: %s", redact_sensitive(request_body))
+        logger.debug("Response headers: %s", redact_sensitive(dict(response.headers)))
         if len(response.text) > 500:
-            logger.debug("Full response body: %s", response.text)
+            logger.debug("Full response body: %s", response.text[:5000])
 
 
-# def substitute_placeholders(value: Any, shared_data: dict[str, Any]) -> Any:
-#     """Рекурсивно подставляет значения shared-data в переданную структуру."""
-#     if isinstance(value, str):
-#         # full_match = PARAM_PATTERN.fullmatch(value.strip())
-#         # if full_match:
-#         #     key = full_match.group(1)
-#         #     if key in shared_data:
-#         #         return shared_data[key]
-#         #     return value
-
-#         def replacer(match: re.Match[str]) -> str:
-#             """Подставляет значение shared-data в найденный placeholder."""
-#             key = match.group(1)
-#             if key in shared_data:
-#                 return str(shared_data[key])
-#             return match.group(0)
-
-#         result = PARAM_PATTERN.sub(replacer, value)
-#         # return result.replace("{", "").replace("}", "")
-
-#     if isinstance(value, Mapping):
-#         return {
-#             k: substitute_placeholders(v, shared_data)
-#             for k, v in value.items()
-#         }
-
-#     if isinstance(value, list):
-#         return [substitute_placeholders(item, shared_data) for item in value]
-
-#     if isinstance(value, tuple):
-#         return tuple(substitute_placeholders(item, shared_data) for item in value)
-
-#     return value
 
 def _is_placeholder_metadata(value: Any) -> bool:
     if not isinstance(value, str):
@@ -265,27 +237,6 @@ def as_bearer_token(token: Any) -> str:
     return f"Bearer {token_value}"
 
 
-# def response_to_dict(answer: Any) -> dict[str, Any]:
-#     """
-#     Приводит ответ клиента к словарю.
-#     Поддерживает dict, pydantic model и обычные объекты с __dict__.
-#     """
-#     if answer is None:
-#         return {}
-
-#     if isinstance(answer, dict):
-#         return answer
-
-#     if hasattr(answer, "model_dump"):
-#         return answer.model_dump()
-
-#     if hasattr(answer, "dict") and callable(answer.dict):
-#         return answer.dict()
-
-#     if hasattr(answer, "__dict__"):
-#         return vars(answer)
-
-#     raise TypeError(f"Неподдерживаемый тип ответа: {type(answer).__name__}")
 
 class TestExecutor(ITestExecutor):
     def __init__(self):
@@ -338,8 +289,10 @@ class TestExecutor(ITestExecutor):
     async def run_step(self, step: Step):
         logger.debug("executor_step_started step_order=%s method=%s path=%s", step.step_order, step.method, step.path)
         try:
-            method = substitute_placeholders(step.method, self.current_shared_data)
-            endpoint = substitute_placeholders(step.path, self.current_shared_data)
+            method = ensure_allowed_method(substitute_placeholders(step.method, self.current_shared_data))
+            endpoint = ensure_relative_endpoint(
+                substitute_placeholders(step.path, self.current_shared_data)
+            )
             params = substitute_placeholders(step.request.query_params, self.current_shared_data)
             json_payload = substitute_placeholders(step.request.body, self.current_shared_data)
             
@@ -373,10 +326,23 @@ class TestExecutor(ITestExecutor):
             self.extract_auth_tokens(answer)
             return step
             
+        except UnsafeTargetError as e:
+            logger.warning(
+                "executor_step_rejected step_order=%s path=%s reason=%s",
+                step.step_order,
+                step.path,
+                e,
+            )
+            step.response_status_code = 400
+            step.response = {"error": str(e), "error_type": "unsafe_request"}
+            return step
+
         except Exception as e:
             logger.error("executor_request_error step_order=%s path=%s error=%s", step.step_order, step.path, e, exc_info=True)
             step.response_status_code = getattr(e, "status_code", 500)
-            step.response = {"error": str(e), "trace": repr(e)}
+            # repr исключения уходит только в лог: он попадает в сохраненный тест
+            # и возвращается пользователю, а внутренние детали там не нужны.
+            step.response = {"error": str(e), "error_type": e.__class__.__name__}
             return step
 
     def prepare_authorization_headers(self, headers: dict[str, Any]) -> dict[str, Any]:

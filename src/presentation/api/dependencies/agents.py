@@ -3,12 +3,12 @@ from src.infrastructure.neuro_clients.result_checker.result_checker import Resul
 from src.application.services_agents.correct_checker import CorrectCheckerAgentService
 from src.application.services_agents.flow_control import FlowControlService
 from src.application.services_agents.json_agent import JsonAgentService
-from src.application.services_agents.promt_agent import PromptAgentService
+from src.application.services_agents.prompt_agent import PromptAgentService
 from src.application.services_agents.scenario_agent import ScenarioAgentService
 from src.infrastructure.neuro_clients.correct_checker.correct_checker import CorrectCheckerAgent
 from src.infrastructure.neuro_clients.flow_control import FlowControl
 from src.infrastructure.neuro_clients.json_agent.json_agent import JsonAgentClient
-from src.infrastructure.neuro_clients.promt_agent.prompt_agent import PromptAgentClient
+from src.infrastructure.neuro_clients.prompt_agent.prompt_agent import PromptAgentClient
 from src.infrastructure.neuro_clients.scenario_agent.scenario_agent import ScenarioAgentClient
 
 

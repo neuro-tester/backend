@@ -1,4 +1,5 @@
 import time
+from hmac import compare_digest
 
 from fastapi import FastAPI, HTTPException
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
@@ -10,12 +11,14 @@ from src.config import config
 from src.presentation.api import base_router
 from src.presentation.api.middlewares.rate_limiter import RedisRateLimitMiddleware, normalized_path
 from src.presentation.api.middlewares.security import (
+    OriginCheckMiddleware,
     RequestLoggingMiddleware,
     RequestSizeLimitMiddleware,
     RequestTimeoutMiddleware,
     SecurityHeadersMiddleware,
 )
-from src.presentation.lifespan.app_exceptions import app_exception_handler, is_allowed_cors_origin
+from src.presentation.api.middlewares.cors_policy import allowed_origins, is_allowed_cors_origin
+from src.presentation.lifespan.app_exceptions import app_exception_handler
 from src.presentation.lifespan.lifespan import lifespan
 
 HTTP_REQUESTS_TOTAL = Counter(
@@ -39,14 +42,9 @@ class AppCreator:
 
     def register_cors_middleware(self):
         """Регистрирует CORS middleware в приложении FastAPI."""
-        allow_origins = [
-            origin.strip()
-            for origin in config.CORS_ALLOW_ORIGINS.split(",")
-            if origin.strip()
-        ]
         self.app.add_middleware(
             CORSMiddleware,
-            allow_origins=allow_origins,
+            allow_origins=sorted(allowed_origins()),
             allow_origin_regex=config.CORS_ALLOW_ORIGIN_REGEX or None,
             allow_credentials=True,
             allow_methods=["*"],
@@ -72,6 +70,7 @@ class AppCreator:
 
     def register_security_middleware(self):
         """Регистрирует базовые защитные middleware."""
+        self.app.add_middleware(OriginCheckMiddleware)
         self.app.add_middleware(RequestTimeoutMiddleware)
         self.app.add_middleware(RequestSizeLimitMiddleware)
         self.app.add_middleware(SecurityHeadersMiddleware)
@@ -81,7 +80,16 @@ class AppCreator:
     def register_metrics(self):
         """Регистрирует endpoint Prometheus metrics."""
         @self.app.get("/metrics", include_in_schema=False)
-        async def metrics():
+        async def metrics(request: Request):
+            # Метрики раскрывают список хендлеров и профиль трафика. Если задан
+            # METRICS_TOKEN, отдаем их только предъявителю; пустой токен
+            # сохраняет прежнее поведение для развертываний, где /metrics уже
+            # закрыт на уровне reverse proxy.
+            expected_token = config.METRICS_TOKEN.strip()
+            if expected_token:
+                provided = request.headers.get("x-metrics-token", "")
+                if not compare_digest(provided, expected_token):
+                    return Response(status_code=404)
             return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
         @self.app.middleware("http")

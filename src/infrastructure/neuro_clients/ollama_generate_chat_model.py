@@ -1,3 +1,6 @@
+import asyncio
+import logging
+import time
 from typing import Any
 
 from langchain_core.callbacks.manager import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
@@ -5,6 +8,8 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from ollama import AsyncClient, Client
+
+logger = logging.getLogger(__name__)
 
 
 class OllamaGenerateChatModel(BaseChatModel):
@@ -20,6 +25,10 @@ class OllamaGenerateChatModel(BaseChatModel):
     temperature: float = 0.7
     timeout: float = 300.0
     max_tokens: int | None = None
+    # Транспортные повторы. У Timeweb их делает клиент OpenAI, здесь их не было
+    # вовсе - один сетевой сбой ронял всю генерацию.
+    max_retries: int = 0
+    retry_backoff_seconds: float = 1.0
 
     @property
     def _llm_type(self) -> str:
@@ -33,6 +42,7 @@ class OllamaGenerateChatModel(BaseChatModel):
             "temperature": self.temperature,
             "timeout": self.timeout,
             "max_tokens": self.max_tokens,
+            "max_retries": self.max_retries,
         }
 
     @staticmethod
@@ -78,13 +88,31 @@ class OllamaGenerateChatModel(BaseChatModel):
         run_manager: CallbackManagerForLLMRun | None = None,
         **kwargs: Any,
     ) -> ChatResult:
-        response = Client(host=self.base_url, timeout=self.timeout).generate(
-            model=self.model,
-            prompt=self._build_prompt(messages),
-            stream=False,
-            options=self._build_options(stop),
-        )
-        return ChatResult(generations=[ChatGeneration(message=AIMessage(content=self._response_text(response)))])
+        last_error: Exception | None = None
+        for attempt in range(self.max_retries + 1):
+            try:
+                response = Client(host=self.base_url, timeout=self.timeout).generate(
+                    model=self.model,
+                    prompt=self._build_prompt(messages),
+                    stream=False,
+                    options=self._build_options(stop),
+                )
+                return ChatResult(
+                    generations=[ChatGeneration(message=AIMessage(content=self._response_text(response)))]
+                )
+            except Exception as error:
+                last_error = error
+                if attempt >= self.max_retries:
+                    break
+                logger.warning(
+                    "ollama_generate_retry attempt=%s of=%s error=%s",
+                    attempt + 1,
+                    self.max_retries,
+                    error.__class__.__name__,
+                )
+                time.sleep(self.retry_backoff_seconds * (attempt + 1))
+
+        raise last_error
 
     async def _agenerate(
         self,
@@ -93,10 +121,28 @@ class OllamaGenerateChatModel(BaseChatModel):
         run_manager: AsyncCallbackManagerForLLMRun | None = None,
         **kwargs: Any,
     ) -> ChatResult:
-        response = await AsyncClient(host=self.base_url, timeout=self.timeout).generate(
-            model=self.model,
-            prompt=self._build_prompt(messages),
-            stream=False,
-            options=self._build_options(stop),
-        )
-        return ChatResult(generations=[ChatGeneration(message=AIMessage(content=self._response_text(response)))])
+        last_error: Exception | None = None
+        for attempt in range(self.max_retries + 1):
+            try:
+                response = await AsyncClient(host=self.base_url, timeout=self.timeout).generate(
+                    model=self.model,
+                    prompt=self._build_prompt(messages),
+                    stream=False,
+                    options=self._build_options(stop),
+                )
+                return ChatResult(
+                    generations=[ChatGeneration(message=AIMessage(content=self._response_text(response)))]
+                )
+            except Exception as error:
+                last_error = error
+                if attempt >= self.max_retries:
+                    break
+                logger.warning(
+                    "ollama_agenerate_retry attempt=%s of=%s error=%s",
+                    attempt + 1,
+                    self.max_retries,
+                    error.__class__.__name__,
+                )
+                await asyncio.sleep(self.retry_backoff_seconds * (attempt + 1))
+
+        raise last_error
