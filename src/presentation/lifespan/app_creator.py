@@ -1,7 +1,7 @@
 import time
 from hmac import compare_digest
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from starlette.requests import Request
 from starlette.responses import Response
@@ -17,8 +17,8 @@ from src.presentation.api.middlewares.security import (
     RequestTimeoutMiddleware,
     SecurityHeadersMiddleware,
 )
-from src.presentation.api.middlewares.cors_policy import allowed_origins, is_allowed_cors_origin
-from src.presentation.lifespan.app_exceptions import app_exception_handler
+from src.presentation.cors_policy import allowed_origins, is_allowed_cors_origin
+from src.presentation.lifespan.app_exceptions import register_app_exception_handlers
 from src.presentation.lifespan.lifespan import lifespan
 
 HTTP_REQUESTS_TOTAL = Counter(
@@ -120,8 +120,11 @@ class AppCreator:
 
     def register_error_handlers(self):
         """Регистрирует обработчики исключений приложения."""
-        self.app.add_exception_handler(HTTPException, app_exception_handler)
-        self.app.add_exception_handler(Exception, app_exception_handler)
+        # Ожидаемые ошибки приложения должны проходить через ExceptionMiddleware.
+        # Регистрация только catch-all Exception превращает их в ошибки сервера:
+        # ServerErrorMiddleware отправляет ответ, а затем повторно выбрасывает
+        # исключение, из-за чего 401 логировался как 500 и рвал авторизацию клиента.
+        register_app_exception_handlers(self.app)
         return self
 
     def register_routers(self):

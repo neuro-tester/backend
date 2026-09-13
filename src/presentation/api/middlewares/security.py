@@ -8,7 +8,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse, Response
 
 from src.config import config
-from src.presentation.api.middlewares.cors_policy import is_allowed_cors_origin
+from src.presentation.cors_policy import is_allowed_cors_origin
 from src.presentation.api.middlewares.rate_limiter import get_client_ip, normalized_path
 
 logger = logging.getLogger(__name__)

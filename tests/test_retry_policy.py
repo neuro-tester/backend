@@ -1,5 +1,12 @@
-from src.application.dto.generation import DEFAULT_RETRY_POLICY, RetryPolicy
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from src.application.dto.generation import DEFAULT_RETRY_POLICY, GenerateTestCommand, RetryPolicy
+from src.application.use_cases.generate_test_base import BaseGenerateTestUseCase
 from src.config import Config
+from src.domain.entities.tests import TestType as TType
 from src.domain.services.checker_policy import blocking_issues
 
 
@@ -125,3 +132,57 @@ class TestFanoutConfig:
 
     def test_concurrency_default(self) -> None:
         assert Config(_env_file=None).GENERATION_SCENARIO_CONCURRENCY == 4
+
+
+def _e2e_scenario(name: str) -> dict:
+    return {
+        "scenario_name": name,
+        "steps": [
+            {"method": "GET", "path": f"/{name}/{index}", "request": {}}
+            for index in range(4)
+        ],
+    }
+
+
+def _blocking_result(*scenario_indexes: int) -> dict:
+    return {
+        "status": "issues_found",
+        "summary": "Есть ошибки контракта",
+        "issues": [
+            {
+                "type": "endpoint_not_in_spec",
+                "severity": "blocking",
+                "scenario_index": index,
+                "step_index": 0,
+                "description": "Endpoint отсутствует в спецификации",
+            }
+            for index in scenario_indexes
+        ],
+    }
+
+
+@pytest.mark.asyncio
+async def test_worsening_retry_stops_and_saves_valid_part_of_best_attempt() -> None:
+    first = {"scenarios": [_e2e_scenario("bad"), _e2e_scenario("valid")]}
+    worse = {"scenarios": [_e2e_scenario("bad-one"), _e2e_scenario("bad-two")]}
+    pipeline = SimpleNamespace(
+        build_spec_context=AsyncMock(return_value=SimpleNamespace(index=None)),
+        plan=AsyncMock(return_value=SimpleNamespace(prompt_result="plan", flows=["flow"])),
+        generate=AsyncMock(side_effect=[first, worse]),
+    )
+    checker = SimpleNamespace(check=AsyncMock(side_effect=[_blocking_result(0), _blocking_result(0, 1)]))
+    created = SimpleNamespace(test_id="saved", test_name="name", test_type=TType.E2E, test={})
+    tests = SimpleNamespace(create=AsyncMock(return_value=created))
+    use_case = BaseGenerateTestUseCase(
+        tests,
+        pipeline,
+        checker,
+        retry_policy=RetryPolicy(enabled=True, max_attempts=2),
+    )
+
+    result = await use_case.execute(GenerateTestCommand(user_id=1, prompt="test"))
+
+    assert pipeline.generate.await_count == 2
+    saved_test = tests.create.await_args.args[0].test
+    assert [item["scenario_name"] for item in saved_test["scenarios"]] == ["valid"]
+    assert result.test_id == "saved"

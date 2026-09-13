@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from src.application.common.exceptions import (
@@ -10,7 +10,7 @@ from src.application.common.exceptions import (
     NotFoundError,
     PermissionDeniedError,
 )
-from src.presentation.api.middlewares.cors_policy import is_allowed_cors_origin
+from src.presentation.cors_policy import is_allowed_cors_origin
 from src.presentation.schemas.api_schemas.response_schemas import ErrorResponse
 
 logger = logging.getLogger(__name__)
@@ -107,3 +107,10 @@ async def app_exception_handler(request: Request, exc: Exception):
             ).model_dump()
         ),
     )
+
+
+def register_app_exception_handlers(app: FastAPI) -> None:
+    """Регистрирует ожидаемые ошибки отдельно от серверного catch-all."""
+    app.add_exception_handler(HTTPException, app_exception_handler)
+    app.add_exception_handler(ApplicationError, app_exception_handler)
+    app.add_exception_handler(Exception, app_exception_handler)

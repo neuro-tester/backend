@@ -77,6 +77,48 @@ class BaseGenerateTestUseCase:
         summary = checker_result.get("summary") or "Сгенерированные тесты не прошли проверку качества"
         return f"{summary}. Issues: {issues[:5]}"
 
+    def _salvage_valid_scenarios(
+            self,
+            generated_test: dict[str, Any],
+            checker_result: dict[str, Any],
+            spec_context: ISpecContext,
+    ) -> dict[str, Any] | None:
+        """Удаляет только сценарии с адресными блокирующими замечаниями.
+
+        Quality-checker и детерминированный валидатор указывают scenario_index.
+        Поэтому несколько плохих сценариев не должны уничтожать весь большой
+        набор. Если хотя бы одно замечание нельзя однозначно привязать или после
+        фильтрации контракт всё ещё нарушен, частичный результат не сохраняется.
+        """
+        scenarios = generated_test.get("scenarios") if isinstance(generated_test, dict) else None
+        if not isinstance(scenarios, list) or not scenarios:
+            return None
+
+        rejected: set[int] = set()
+        for issue in self._blocking_issues(checker_result):
+            scenario_index = issue.get("scenario_index")
+            if (
+                isinstance(scenario_index, bool)
+                or not isinstance(scenario_index, int)
+                or not 0 <= scenario_index < len(scenarios)
+            ):
+                return None
+            rejected.add(scenario_index)
+
+        if not rejected:
+            return generated_test
+
+        accepted = [scenario for index, scenario in enumerate(scenarios) if index not in rejected]
+        if not accepted:
+            return None
+
+        candidate = {**generated_test, "scenarios": accepted}
+        contract_result = validate_generated_test(candidate, spec_context.index, self.test_type)
+        coverage_result = validate_coverage(candidate, self.test_type)
+        if self._blocking_issues(merge_checker_results(contract_result, coverage_result)):
+            return None
+        return candidate
+
     async def _generate_and_check(
             self,
             plan: GenerationPlan,
@@ -176,6 +218,10 @@ class BaseGenerateTestUseCase:
             regeneration_prompt=build_scenario_generation_prompt(),
         )
 
+        best_generated_test = generated_test
+        best_checker_result = checker_result
+        best_blocking_count = len(self._blocking_issues(checker_result))
+
         for attempt_number in range(1, self.retry_policy.effective_attempts + 1):
             issues = self._blocking_issues(checker_result)
             if not issues:
@@ -199,17 +245,47 @@ class BaseGenerateTestUseCase:
                 regeneration_prompt=build_scenario_generation_prompt(regeneration_prompt),
             )
 
+            current_blocking_count = len(self._blocking_issues(checker_result))
+            if current_blocking_count < best_blocking_count:
+                best_generated_test = generated_test
+                best_checker_result = checker_result
+                best_blocking_count = current_blocking_count
+            elif current_blocking_count:
+                logger.warning(
+                    "generation_retry_stalled user_id=%s attempt=%s blocking_issues=%s best_blocking_issues=%s",
+                    command.user_id,
+                    attempt_number,
+                    current_blocking_count,
+                    best_blocking_count,
+                )
+                break
+
         remaining_issues = self._blocking_issues(checker_result)
         if remaining_issues:
-            logger.error(
-                "generation_failed user_id=%s test_type=%s blocking_issues=%s retries_enabled=%s attempts=%s",
+            salvaged_test = self._salvage_valid_scenarios(
+                best_generated_test,
+                best_checker_result,
+                spec_context,
+            )
+            if salvaged_test is None:
+                logger.error(
+                    "generation_failed user_id=%s test_type=%s blocking_issues=%s retries_enabled=%s attempts=%s",
+                    command.user_id,
+                    self.test_type,
+                    best_blocking_count,
+                    self.retry_policy.enabled,
+                    self.retry_policy.effective_attempts,
+                )
+                raise GenerationError(self._format_checker_error(best_checker_result))
+
+            generated_test = salvaged_test
+            logger.warning(
+                "generation_salvaged user_id=%s test_type=%s scenarios=%s rejected_scenarios=%s",
                 command.user_id,
                 self.test_type,
-                len(remaining_issues),
-                self.retry_policy.enabled,
-                self.retry_policy.effective_attempts,
+                len(generated_test["scenarios"]),
+                len(best_generated_test["scenarios"]) - len(generated_test["scenarios"]),
             )
-            raise GenerationError(self._format_checker_error(checker_result))
 
         report_progress("saving", "Сохраняем проверенный набор тестов")
         return await self._save(command, generated_test)
