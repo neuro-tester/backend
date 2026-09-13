@@ -198,10 +198,10 @@ class TestDegradedInputs:
         index = build_index([b"not json at all", json.dumps(SPEC)])
         assert len(index) == 4
 
-    def test_malformed_test_structure_is_tolerated(self, index):
-        assert validate_generated_test({}, index)["issues"] == []
-        assert validate_generated_test({"scenarios": "oops"}, index)["issues"] == []
-        assert validate_generated_test({"scenarios": [{"steps": ["oops"]}]}, index)["issues"] == []
+    def test_malformed_test_structure_is_rejected(self, index):
+        assert validate_generated_test({}, index)["issues"]
+        assert validate_generated_test({"scenarios": "oops"}, index)["issues"]
+        assert validate_generated_test({"scenarios": [{"steps": ["oops"]}]}, index)["issues"]
 
 
 class TestScenarioShapeByType:
@@ -255,3 +255,14 @@ class TestScenarioShapeByType:
         )
 
         assert not any(issue["type"] == "scenario_length_mismatch" for issue in result["issues"])
+
+
+@pytest.mark.parametrize("test", [{}, {"scenarios": []}, {"scenarios": [None]}, {"scenarios": [{"steps": []}]}])
+def test_invalid_structure_is_rejected_without_spec(test):
+    result = validate_generated_test(test, None, TType.E2E)
+    assert any(issue["type"] == "invalid_structure" for issue in result["issues"])
+
+
+def test_scenario_length_is_checked_without_spec():
+    result = validate_generated_test(_test_of({"method": "GET", "path": "/users"}), None, TType.E2E)
+    assert "scenario_length_mismatch" in _types(result)

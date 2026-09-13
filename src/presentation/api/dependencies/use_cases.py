@@ -208,6 +208,7 @@ async def get_execute_test_use_case() -> ExecuteTestUseCase:
 
 async def get_regenerate_test_use_case() -> RegenerateTestFromResultsUseCase:
     return RegenerateTestFromResultsUseCase(
+        retry_policy=RetryPolicy.from_config(config),
         tests=TestsRepository(),
         pipeline=_build_generation_pipeline(),
         result_checker=ResultCheckerAgentService(ResultCheckerAgentClient()),

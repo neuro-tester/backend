@@ -11,6 +11,9 @@
 
 import asyncio
 import logging
+
+from src.application.common.exceptions import EmptyGenerationError, GenerationError
+from src.application.dto.progress import report_progress
 from typing import Any
 
 from src.application.interfaces.agents import (
@@ -76,6 +79,7 @@ class GenerationPipeline:
         # без векторного стора.
         from src.application.services_agents.spec_context import SpecContextProvider
 
+        report_progress("context", "Загружаем спецификации API")
         files_raw = await self.files.get_raws_by_user_id(user_id)
         spec_context = SpecContextProvider()
         await spec_context.build(files_raw)
@@ -84,6 +88,7 @@ class GenerationPipeline:
 
     async def plan(self, prompt: str, test_type: TestType) -> GenerationPlan:
         """Расширяет пользовательский запрос в набор тестовых потоков."""
+        report_progress("planning", "Уточняем запрос и составляем план покрытия")
         prompt_result = await self.prompt_generator.generate(prompt, test_type=test_type)
         logger.info("generation_prompt_agent_completed test_type=%s", test_type)
 
@@ -93,10 +98,15 @@ class GenerationPipeline:
             test_type,
             len(flows),
         )
+        flows = list(dict.fromkeys(flow.strip() for flow in flows if flow and flow.strip()))
+        if not flows:
+            raise EmptyGenerationError("Не удалось составить план сценариев. Уточните запрос.")
         return GenerationPlan(prompt_result=prompt_result, flows=flows)
 
     @staticmethod
     def _as_text(scenario_result: Any) -> str:
+        if scenario_result is None:
+            return ""
         return getattr(scenario_result, "content", None) or str(scenario_result)
 
     async def _scenario_text_single(
@@ -114,13 +124,13 @@ class GenerationPipeline:
         )
         return self._as_text(result)
 
-    async def _scenario_text_fanout(
+    async def _scenario_texts_fanout(
             self,
             flows: list[str],
             spec_context: ISpecContext,
             test_type: TestType,
             regeneration_prompt: str | None,
-    ) -> str:
+    ) -> list[str]:
         """Вызывает scenario-агента на каждый поток и склеивает результаты.
 
         Один вызов на склеенный текст заставлял модель сжимать N потоков под
@@ -131,26 +141,24 @@ class GenerationPipeline:
 
         async def run(index: int, flow: str) -> str | None:
             async with semaphore:
-                try:
-                    return await self._scenario_text_single(
-                        flow,
-                        spec_context,
-                        test_type,
-                        regeneration_prompt,
-                    )
-                except Exception as error:
-                    # Падение одного потока не должно ронять всю генерацию:
-                    # остальные потоки дают рабочий, пусть и меньший, набор.
-                    logger.warning(
-                        "scenario_fanout_flow_failed index=%s test_type=%s error=%s",
-                        index,
-                        test_type,
-                        error.__class__.__name__,
-                    )
-                    return None
+                for attempt in range(2):
+                    try:
+                        text = await self._scenario_text_single(
+                            flow, spec_context, test_type, regeneration_prompt,
+                        )
+                        if not text.strip():
+                            raise EmptyGenerationError("Пустой ответ для потока сценариев")
+                        return text
+                    except Exception as error:
+                        if attempt == 1:
+                            logger.warning("scenario_flow_failed index=%s error=%s", index, type(error).__name__)
+                            return None
+                return None
 
         results = await asyncio.gather(*(run(index, flow) for index, flow in enumerate(flows)))
         texts = [text for text in results if text and text.strip()]
+        if len(texts) != len(flows):
+            raise GenerationError(f"Не удалось построить {len(flows) - len(texts)} из {len(flows)} потоков. Неполный набор не сохранён.")
 
         logger.info(
             "scenario_fanout_completed test_type=%s flows=%s succeeded=%s concurrency=%s",
@@ -159,7 +167,7 @@ class GenerationPipeline:
             len(texts),
             self.scenario_concurrency,
         )
-        return FLOW_SEPARATOR.join(texts)
+        return texts
 
     async def scenario_text(
             self,
@@ -169,13 +177,13 @@ class GenerationPipeline:
             regeneration_prompt: str | None = None,
     ) -> str:
         """Текстовые сценарии по плану - веером или одним вызовом."""
+        report_progress("scenarios", "Создаём сценарии по плану")
+        if not plan.flows:
+            raise EmptyGenerationError("План сценариев пуст")
         if self.fanout_enabled and len(plan.flows) > 1:
-            return await self._scenario_text_fanout(
-                plan.flows,
-                spec_context,
-                test_type,
-                regeneration_prompt,
-            )
+            return FLOW_SEPARATOR.join(await self._scenario_texts_fanout(
+                plan.flows, spec_context, test_type, regeneration_prompt,
+            ))
         return await self._scenario_text_single(
             plan.flow_text,
             spec_context,
@@ -190,6 +198,9 @@ class GenerationPipeline:
             previous_test: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Переводит текстовые сценарии в исполнимый JSON и нормализует его."""
+        if not scenario_text.strip():
+            raise EmptyGenerationError("Агент вернул пустые сценарии")
+        report_progress("assembly", "Собираем исполнимые запросы и проверки")
         generated_test = await self.json_generator.generate(scenario_text, test_type=test_type)
         return normalize_test_request_targets(
             normalize_test_credentials(generated_test),
@@ -205,6 +216,26 @@ class GenerationPipeline:
             previous_test: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Полный проход от плана до нормализованного теста."""
+        if self.fanout_enabled and len(plan.flows) > 1:
+            report_progress("scenarios", "Создаём сценарии по каждому потоку")
+            texts = await self._scenario_texts_fanout(plan.flows, spec_context, test_type, regeneration_prompt)
+            report_progress("assembly", "Собираем тесты отдельно для каждого потока")
+            semaphore = asyncio.Semaphore(self.scenario_concurrency)
+
+            async def convert(text):
+                async with semaphore:
+                    result = await self.to_test(text, test_type=test_type, previous_test=previous_test)
+                    if not isinstance(result, dict) or not result.get("scenarios"):
+                        raise EmptyGenerationError("При сборке потеряны сценарии потока")
+                    return result
+
+            # TaskGroup отменяет соседние вызовы при ошибке или отключении клиента.
+            try:
+                async with asyncio.TaskGroup() as group:
+                    tasks = [group.create_task(convert(text)) for text in texts]
+            except ExceptionGroup as errors:
+                raise GenerationError("Не удалось собрать все потоки тестов. Неполный набор не сохранён.") from errors
+            return {"scenarios": [scenario for task in tasks for scenario in task.result()["scenarios"]]}
         text = await self.scenario_text(plan, spec_context, test_type, regeneration_prompt)
         return await self.to_test(text, test_type=test_type, previous_test=previous_test)
 

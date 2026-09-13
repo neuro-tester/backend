@@ -205,40 +205,43 @@ def validate_generated_test(
 ) -> dict[str, Any]:
     """Проверяет тест против спецификации и возвращает результат в формате чекера.
 
-    Пустой индекс означает, что спецификация недоступна: в этом случае
-    валидатор молчит, чтобы не блокировать генерацию ложными замечаниями.
+    Без индекса пропускается сверка маршрутов, но структура и длина сценариев
+    проверяются независимо от наличия OpenAPI.
     """
-    if index is None or len(index) == 0:
-        logger.debug("contract_validation_skipped reason=no_spec_index")
-        return {"status": "ok", "summary": "Спецификация недоступна, детерминированная проверка пропущена", "issues": []}
+    has_spec = index is not None and len(index) > 0
 
     scenarios = test.get("scenarios") if isinstance(test, dict) else None
-    if not isinstance(scenarios, list):
-        return {"status": "ok", "summary": "Нет сценариев для проверки", "issues": []}
+    if not isinstance(scenarios, list) or not scenarios:
+        return {"status": "issues_found", "summary": "Нет сценариев для проверки",
+                "issues": [_issue("invalid_structure", "Отсутствует непустой список сценариев", 0)]}
 
     issues: list[dict[str, Any]] = []
     for scenario_index, scenario in enumerate(scenarios):
         if not isinstance(scenario, dict):
+            issues.append(_issue("invalid_structure", "Некорректная структура сценария", scenario_index))
             continue
 
         shared_data = scenario.get("shared_data")
         available = {str(key) for key in shared_data} if isinstance(shared_data, dict) else set()
 
         steps = scenario.get("steps")
-        if not isinstance(steps, list):
+        if not isinstance(steps, list) or not steps:
+            issues.append(_issue("invalid_structure", "В сценарии отсутствуют шаги", scenario_index))
             continue
 
         issues.extend(_validate_scenario_shape(scenario_index, steps, test_type))
 
         for step_index, step in enumerate(steps):
             if not isinstance(step, dict):
+                issues.append(_issue("invalid_structure", "Некорректный шаг", scenario_index, step_index))
                 continue
-            issues.extend(_validate_step(index, scenario_index, step_index, step, available))
+            if has_spec:
+                issues.extend(_validate_step(index, scenario_index, step_index, step, available))
             available |= _extracted_names(step)
 
     logger.info("contract_validation_completed scenarios=%s issues=%s", len(scenarios), len(issues))
     if not issues:
-        return {"status": "ok", "summary": "Тест соответствует спецификации", "issues": []}
+        return {"status": "ok", "summary": "Тест соответствует спецификации" if has_spec else "Структура проверена; OpenAPI недоступна для сверки маршрутов", "issues": []}
 
     return {
         "status": "issues_found",

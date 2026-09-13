@@ -1,8 +1,13 @@
 import logging
 
-from src.application.common.exceptions import NotFoundError
+from src.application.common.exceptions import NotFoundError, GenerationError
+from src.application.dto.progress import report_progress
+from src.domain.services.test_contract_validator import validate_generated_test
+from src.domain.services.coverage_policy import validate_coverage
+from src.domain.services.checker_policy import blocking_issues, merge_checker_results
+from src.application.prompts import build_regeneration_prompt
 from src.application.dto.checker import TestAnalysis
-from src.application.dto.generation import GeneratedTest, GenerateTestCommand
+from src.application.dto.generation import GeneratedTest, GenerateTestCommand, RetryPolicy, DEFAULT_RETRY_POLICY
 from src.application.dto.tests import CreateTestData
 from src.application.interfaces.agents import IResultCheckerAgentService
 from src.application.interfaces.repositories import ITestsRepository
@@ -28,10 +33,12 @@ class RegenerateTestFromResultsUseCase:
         tests: ITestsRepository,
         pipeline: GenerationPipeline,
         result_checker: IResultCheckerAgentService,
+        retry_policy: RetryPolicy = DEFAULT_RETRY_POLICY,
     ):
         self.tests = tests
         self.pipeline = pipeline
         self.result_checker = result_checker
+        self.retry_policy = retry_policy
 
     async def _analysis_prompt(
         self,
@@ -90,13 +97,29 @@ class RegenerateTestFromResultsUseCase:
                 regeneration_prompt = analysis_prompt
 
         plan = await self.pipeline.plan(command.prompt, test_type)
-        generated_test = await self.pipeline.generate(
-            plan,
-            spec_context,
-            test_type,
-            regeneration_prompt=regeneration_prompt,
-            previous_test=saved_test.test if saved_test else None,
-        )
+        for attempt in range(self.retry_policy.effective_attempts + 1):
+            generated_test = await self.pipeline.generate(
+                plan, spec_context, test_type,
+                regeneration_prompt=regeneration_prompt,
+                previous_test=saved_test.test if saved_test else None,
+            )
+            report_progress("validation", "Проверяем исправленные сценарии")
+            if not isinstance(generated_test, dict) or not generated_test.get("scenarios"):
+                raise GenerationError("Получен пустой набор. Исходный тест сохранён без изменений.")
+            checks = merge_checker_results(
+                validate_generated_test(generated_test, spec_context.index, test_type),
+                validate_coverage(generated_test, test_type),
+            )
+            issues = blocking_issues(checks, self.retry_policy.retry_on_coverage_gap)
+            if not issues:
+                break
+            if attempt == self.retry_policy.effective_attempts:
+                raise GenerationError("Исправленные тесты не прошли проверку контракта. Исходный тест сохранён без изменений.")
+            regeneration_prompt = (regeneration_prompt or "") + "\n" + build_regeneration_prompt(
+                checks.get("summary") or "Ошибки контракта", issues, attempt + 1,
+            )
+
+        report_progress("saving", "Сохраняем исправленный тест")
 
         if saved_test is not None:
             updated_test = await self.tests.update(test_id=saved_test.test_id, test=generated_test)

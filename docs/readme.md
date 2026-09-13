@@ -227,3 +227,6 @@ docker compose up -d --no-build --force-recreate api
 - [executor.md](executor.md): исполнение тестов.
 - [security.md](security.md): безопасность и защита от перегрузки.
 - [development.md](development.md): разработка и проверки.
+
+
+Прогресс генерации, проверки качества и варианты развития: [generation-quality.md](generation-quality.md).

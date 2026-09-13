@@ -1,4 +1,5 @@
 import logging
+from src.application.dto.progress import report_progress
 from typing import Any
 
 from src.application.common.exceptions import EmptyGenerationError, GenerationError
@@ -97,6 +98,7 @@ class BaseGenerateTestUseCase:
 
         # Детерминированные проверки идут первыми: они бесплатны и точны,
         # а LLM-чекер добавляет к ним содержательные замечания по замыслу.
+        report_progress("validation", "Проверяем контракт API, покрытие и корректность")
         contract_result = validate_generated_test(generated_test, spec_context.index, self.test_type)
         coverage_result = validate_coverage(generated_test, self.test_type)
         llm_result = await self.correctness_checker.check(
@@ -185,6 +187,7 @@ class BaseGenerateTestUseCase:
                 attempt_number,
                 len(issues),
             )
+            report_progress("scenarios", f"Исправляем замечания: повтор {attempt_number}")
             regeneration_prompt = build_regeneration_prompt(
                 checker_result.get("summary") or "Сгенерированные тесты не прошли проверку качества",
                 issues,
@@ -208,6 +211,7 @@ class BaseGenerateTestUseCase:
             )
             raise GenerationError(self._format_checker_error(checker_result))
 
+        report_progress("saving", "Сохраняем проверенный набор тестов")
         return await self._save(command, generated_test)
 
     async def _save(self, command: GenerateTestCommand, generated_test: dict[str, Any]) -> GeneratedTest:

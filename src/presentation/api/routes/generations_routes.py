@@ -1,6 +1,7 @@
 import logging
 
 from fastapi import Depends
+from src.presentation.generation_stream import generation_stream
 from fastapi_cache import FastAPICache
 
 from src.application.common.exceptions import NotFoundError, PermissionDeniedError
@@ -43,52 +44,52 @@ def _to_response(generated: GeneratedTest) -> JSONAgentData:
 @router.post("/units", response_model=JSONAgentData)
 async def generate_units_sequence(
         prompt: PromptSchema,
+        stream: bool = False,
         current_user=Depends(get_current_user),
         use_case: GenerateUnitTestUseCase = Depends(get_generate_unit_test_use_case),
 ):
-    generated = await use_case.execute(
-        GenerateTestCommand(
-            user_id=current_user.id,
-            prompt=prompt.text,
-            test_type=use_case.test_type,
-        )
-    )
-    await FastAPICache.clear(namespace="tests")
-    return _to_response(generated)
+    async def operation():
+        generated = await use_case.execute(GenerateTestCommand(
+            user_id=current_user.id, prompt=prompt.text, test_type=use_case.test_type,
+        ))
+        await FastAPICache.clear(namespace="tests")
+        return _to_response(generated)
+
+    return generation_stream(operation) if stream else await operation()
 
 
 @router.post("/integrations", response_model=JSONAgentData)
 async def generate_integrations_sequence(
         prompt: PromptSchema,
+        stream: bool = False,
         current_user=Depends(get_current_user),
         use_case: GenerateIntegrationTestUseCase = Depends(get_generate_integration_test_use_case),
 ):
-    generated = await use_case.execute(
-        GenerateTestCommand(
-            user_id=current_user.id,
-            prompt=prompt.text,
-            test_type=use_case.test_type,
-        )
-    )
-    await FastAPICache.clear(namespace="tests")
-    return _to_response(generated)
+    async def operation():
+        generated = await use_case.execute(GenerateTestCommand(
+            user_id=current_user.id, prompt=prompt.text, test_type=use_case.test_type,
+        ))
+        await FastAPICache.clear(namespace="tests")
+        return _to_response(generated)
+
+    return generation_stream(operation) if stream else await operation()
 
 
 @router.post("/end-to-end", response_model=JSONAgentData)
 async def generate_e2e_sequence(
         prompt: PromptSchema,
+        stream: bool = False,
         current_user=Depends(get_current_user),
         use_case: GenerateE2ETestUseCase = Depends(get_generate_e2e_test_use_case),
 ):
-    generated = await use_case.execute(
-        GenerateTestCommand(
-            user_id=current_user.id,
-            prompt=prompt.text,
-            test_type=use_case.test_type,
-        )
-    )
-    await FastAPICache.clear(namespace="tests")
-    return _to_response(generated)
+    async def operation():
+        generated = await use_case.execute(GenerateTestCommand(
+            user_id=current_user.id, prompt=prompt.text, test_type=use_case.test_type,
+        ))
+        await FastAPICache.clear(namespace="tests")
+        return _to_response(generated)
+
+    return generation_stream(operation) if stream else await operation()
 
 
 async def _improve_test(

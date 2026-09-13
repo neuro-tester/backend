@@ -8,6 +8,7 @@
 import asyncio
 
 import pytest
+from src.application.common.exceptions import GenerationError, EmptyGenerationError
 
 from src.application.use_cases.generation_pipeline import (
     FLOW_SEPARATOR,
@@ -93,20 +94,22 @@ class TestFanout:
         assert agent.max_parallel <= 2
 
     @pytest.mark.asyncio
-    async def test_one_failed_flow_does_not_break_generation(self):
+    async def test_failed_flow_is_retried_and_incomplete_result_is_rejected(self):
         agent = FakeScenarioAgent(fail_on={"f2"})
         pipeline = _pipeline(agent, fanout_enabled=True)
 
-        text = await pipeline.scenario_text(_plan("f1", "f2", "f3"), None, TType.E2E)
-
-        assert text == FLOW_SEPARATOR.join(["scenario(f1)", "scenario(f3)"])
+        with pytest.raises(GenerationError):
+            await pipeline.scenario_text(_plan("f1", "f2", "f3"), None, TType.E2E)
+        assert agent.calls.count("f2") == 2
+        assert agent.calls.count("f1") == 1
 
     @pytest.mark.asyncio
-    async def test_all_flows_failing_yields_empty_text(self):
+    async def test_all_flows_failing_raises_error(self):
         agent = FakeScenarioAgent(fail_on={"f1", "f2"})
         pipeline = _pipeline(agent, fanout_enabled=True)
 
-        assert await pipeline.scenario_text(_plan("f1", "f2"), None, TType.E2E) == ""
+        with pytest.raises(GenerationError):
+            await pipeline.scenario_text(_plan("f1", "f2"), None, TType.E2E)
 
     @pytest.mark.asyncio
     async def test_zero_concurrency_is_clamped_to_one(self):
@@ -155,3 +158,36 @@ class TestToTest:
         result = await pipeline.to_test("text", test_type=TType.UNIT)
 
         assert "scenarios" in result
+
+
+@pytest.mark.asyncio
+async def test_json_conversion_preserves_each_flow():
+    json_agent = FakeJsonAgent()
+    pipeline = _pipeline(FakeScenarioAgent(), json_agent)
+    result = await pipeline.generate(_plan("first", "second", "third"), None, TType.E2E)
+    assert json_agent.received == ["scenario(first)", "scenario(second)", "scenario(third)"]
+    assert len(result["scenarios"]) == 3
+
+
+@pytest.mark.asyncio
+async def test_empty_text_does_not_reach_json_agent():
+    json_agent = FakeJsonAgent()
+    pipeline = _pipeline(FakeScenarioAgent(), json_agent)
+    with pytest.raises(EmptyGenerationError):
+        await pipeline.to_test("   ", TType.UNIT)
+    assert not json_agent.received
+
+
+@pytest.mark.asyncio
+async def test_transient_failure_retries_only_failed_flow():
+    class TransientAgent(FakeScenarioAgent):
+        async def generate(self, flow_text, *args, **kwargs):
+            if flow_text == "retry" and not self.calls.count(flow_text):
+                self.calls.append(flow_text)
+                raise RuntimeError("temporary")
+            return await super().generate(flow_text, *args, **kwargs)
+    agent = TransientAgent()
+    text = await _pipeline(agent).scenario_text(_plan("ok", "retry"), None, TType.E2E)
+    assert "scenario(retry)" in text
+    assert agent.calls.count("ok") == 1
+    assert agent.calls.count("retry") == 2

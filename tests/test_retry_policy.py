@@ -54,7 +54,7 @@ class TestFromConfig:
         config = Config(
             _env_file=None,
             GENERATION_RETRY_ENABLED=False,
-            GENERATION_MAX_RETRY_ATTEMPTS=7,
+            GENERATION_MAX_RETRY_ATTEMPTS=3,
             GENERATION_RETRY_ON_COVERAGE_GAP=True,
             GENERATION_RETRY_ON_EMPTY=False,
         )
@@ -63,7 +63,7 @@ class TestFromConfig:
 
         assert policy == RetryPolicy(
             enabled=False,
-            max_attempts=7,
+            max_attempts=3,
             retry_on_coverage_gap=True,
             retry_on_empty=False,
         )
@@ -108,7 +108,7 @@ class TestCoverageGapBlocking:
 
 class TestLlmRetryConfig:
     def test_llm_retries_are_zero_when_disabled(self) -> None:
-        config = Config(_env_file=None, LLM_RETRY_ENABLED=False, LLM_MAX_RETRIES=5)
+        config = Config(_env_file=None, LLM_RETRY_ENABLED=False, LLM_MAX_RETRIES=3)
 
         assert (config.LLM_MAX_RETRIES if config.LLM_RETRY_ENABLED else 0) == 0
 
