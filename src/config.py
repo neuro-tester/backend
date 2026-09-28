@@ -120,9 +120,6 @@ class Config(Settings):
     OLLAMA_BASE_URL: str = Field(default="http://ollama:11434")
     OLLAMA_AGENT_MODEL: str = Field(default="qwen2.5:7b")
 
-    # Timeweb AI Gateway - OpenAI-совместимый шлюз к нескольким провайдерам.
-    # Один ключ покрывает и чат-модель, и эмбеддинги ретривера.
-    # Смена модели - это правка TIMEWEB_AGENT_MODEL, без правки кода.
     TIMEWEB_API_KEY: str = Field(default="unset")
     TIMEWEB_BASE_URL: str = Field(default="https://api.timeweb.ai/v1")
     TIMEWEB_AGENT_MODEL: str = Field(default="deepseek/deepseek-v4-flash")
