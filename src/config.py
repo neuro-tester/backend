@@ -119,6 +119,7 @@ class Config(Settings):
 
     OLLAMA_BASE_URL: str = Field(default="http://ollama:11434")
     OLLAMA_AGENT_MODEL: str = Field(default="qwen2.5:7b")
+    OLLAMA_NUM_CTX: int = Field(default=16384, ge=1024)
 
     TIMEWEB_API_KEY: str = Field(default="unset")
     TIMEWEB_BASE_URL: str = Field(default="https://api.timeweb.ai/v1")
@@ -153,7 +154,7 @@ class Config(Settings):
             name
             for name in REQUIRED_SECRET_FIELDS
             if str(getattr(self, name, "") or "").strip() in {"", UNSET}
-            and (name != "TIMEWEB_API_KEY" or self.AGENT_LLM_PROVIDER.strip().lower() == "timeweb")
+            and (name != "TIMEWEB_API_KEY" or self.agent_llm_provider == "timeweb")
         ]
         if missing:
             raise ValueError(
@@ -176,7 +177,6 @@ class Config(Settings):
             for item in self.RATE_LIMIT_FAIL_OPEN_POLICIES.split(",")
             if item.strip()
         )
-
     @property
     def mongodb_dsn(self) -> str:
         """Возвращает явный DSN или собирает его для контейнерной MongoDB."""
@@ -197,6 +197,9 @@ class Config(Settings):
             f"mongodb://{username}:{password}@{self.MONGODB_HOST}:{self.MONGODB_PORT}/"
             f"{database}?authSource={auth_source}"
         )
+    @property
+    def agent_llm_provider(self) -> str:
+        return self.AGENT_LLM_PROVIDER.strip().lower()
 
 
 config = Config()

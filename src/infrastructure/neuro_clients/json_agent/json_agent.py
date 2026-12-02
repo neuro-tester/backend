@@ -12,6 +12,7 @@ from src.application.dto.neuro import JSONAgentStructured
 from src.application.prompts.profiles import json_brief
 from src.domain.entities.tests import TestType
 from src.infrastructure.neuro_clients.agent_chat_model_factory import create_agent_chat_model_factory
+from src.infrastructure.neuro_clients.ollama_generate_chat_model import OllamaGenerateChatModel
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +23,10 @@ class TruncatedJsonResponseError(ValueError):
 
 class JsonAgentClient:
     def __init__(self, model_factory: IAgentChatModelFactory | None = None):
-        self.model = (model_factory or create_agent_chat_model_factory()).create()
+        model = (model_factory or create_agent_chat_model_factory()).create()
+        if isinstance(model, OllamaGenerateChatModel):
+            model = model.bind(format=JSONAgentStructured.model_json_schema())
+        self.model = model
         self.system_message = load_system_message(__file__)
 
         self.parser = JsonOutputParser(pydantic_object=JSONAgentStructured)

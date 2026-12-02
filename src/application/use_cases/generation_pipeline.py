@@ -39,16 +39,22 @@ FLOW_SEPARATOR = "\n\n---\n\n"
 class GenerationPlan:
     """Результат планирующей части конвейера."""
 
-    __slots__ = ("prompt_result", "flows")
+    __slots__ = ("prompt_result", "flows", "user_prompt")
 
-    def __init__(self, prompt_result: Any, flows: list[str]):
+    def __init__(self, prompt_result: Any, flows: list[str], user_prompt: str = ""):
         self.prompt_result = prompt_result
         self.flows = flows
+        self.user_prompt = user_prompt
 
     @property
     def flow_text(self) -> str:
         """Все потоки одной строкой - вход scenario-агента без веера."""
         return FLOW_SEPARATOR.join(self.flows)
+
+    def with_request(self, text: str) -> str:
+        if not self.user_prompt:
+            return text
+        return f"Исходное задание. Соблюдай явные ограничения пользователя:\n{self.user_prompt}\n\n{text}"
 
 
 class GenerationPipeline:
@@ -83,6 +89,8 @@ class GenerationPipeline:
         files_raw = await self.files.get_raws_by_user_id(user_id)
         spec_context = SpecContextProvider()
         await spec_context.build(files_raw)
+        if spec_context.is_empty:
+            raise EmptyGenerationError("Загрузите спецификацию OpenAPI с HTTP-операциями")
         logger.info("generation_context_loaded user_id=%s files=%s", user_id, len(files_raw))
         return spec_context
 
@@ -99,9 +107,9 @@ class GenerationPipeline:
             len(flows),
         )
         flows = list(dict.fromkeys(flow.strip() for flow in flows if flow and flow.strip()))
-        if not flows:
+        if not flows and not prompt.strip():
             raise EmptyGenerationError("Не удалось составить план сценариев. Уточните запрос.")
-        return GenerationPlan(prompt_result=prompt_result, flows=flows)
+        return GenerationPlan(prompt_result=prompt_result, flows=flows or [prompt], user_prompt=prompt)
 
     @staticmethod
     def _as_text(scenario_result: Any) -> str:
@@ -126,7 +134,7 @@ class GenerationPipeline:
 
     async def _scenario_texts_fanout(
             self,
-            flows: list[str],
+            plan: GenerationPlan,
             spec_context: ISpecContext,
             test_type: TestType,
             regeneration_prompt: str | None,
@@ -144,7 +152,7 @@ class GenerationPipeline:
                 for attempt in range(2):
                     try:
                         text = await self._scenario_text_single(
-                            flow, spec_context, test_type, regeneration_prompt,
+                            plan.with_request(flow), spec_context, test_type, regeneration_prompt,
                         )
                         if not text.strip():
                             raise EmptyGenerationError("Пустой ответ для потока сценариев")
@@ -155,15 +163,15 @@ class GenerationPipeline:
                             return None
                 return None
 
-        results = await asyncio.gather(*(run(index, flow) for index, flow in enumerate(flows)))
+        results = await asyncio.gather(*(run(index, flow) for index, flow in enumerate(plan.flows)))
         texts = [text for text in results if text and text.strip()]
-        if len(texts) != len(flows):
-            raise GenerationError(f"Не удалось построить {len(flows) - len(texts)} из {len(flows)} потоков. Неполный набор не сохранён.")
+        if len(texts) != len(plan.flows):
+            raise GenerationError(f"Не удалось построить {len(plan.flows) - len(texts)} из {len(plan.flows)} потоков. Неполный набор не сохранён.")
 
         logger.info(
             "scenario_fanout_completed test_type=%s flows=%s succeeded=%s concurrency=%s",
             test_type,
-            len(flows),
+            len(plan.flows),
             len(texts),
             self.scenario_concurrency,
         )
@@ -182,10 +190,10 @@ class GenerationPipeline:
             raise EmptyGenerationError("План сценариев пуст")
         if self.fanout_enabled and len(plan.flows) > 1:
             return FLOW_SEPARATOR.join(await self._scenario_texts_fanout(
-                plan.flows, spec_context, test_type, regeneration_prompt,
+                plan, spec_context, test_type, regeneration_prompt,
             ))
         return await self._scenario_text_single(
-            plan.flow_text,
+            plan.with_request(plan.flow_text),
             spec_context,
             test_type,
             regeneration_prompt,
@@ -218,13 +226,13 @@ class GenerationPipeline:
         """Полный проход от плана до нормализованного теста."""
         if self.fanout_enabled and len(plan.flows) > 1:
             report_progress("scenarios", "Создаём сценарии по каждому потоку")
-            texts = await self._scenario_texts_fanout(plan.flows, spec_context, test_type, regeneration_prompt)
+            texts = await self._scenario_texts_fanout(plan, spec_context, test_type, regeneration_prompt)
             report_progress("assembly", "Собираем тесты отдельно для каждого потока")
             semaphore = asyncio.Semaphore(self.scenario_concurrency)
 
             async def convert(text):
                 async with semaphore:
-                    result = await self.to_test(text, test_type=test_type, previous_test=previous_test)
+                    result = await self.to_test(plan.with_request(text), test_type=test_type, previous_test=previous_test)
                     if not isinstance(result, dict) or not result.get("scenarios"):
                         raise EmptyGenerationError("При сборке потеряны сценарии потока")
                     return result
@@ -237,7 +245,11 @@ class GenerationPipeline:
                 raise GenerationError("Не удалось собрать все потоки тестов. Неполный набор не сохранён.") from errors
             return {"scenarios": [scenario for task in tasks for scenario in task.result()["scenarios"]]}
         text = await self.scenario_text(plan, spec_context, test_type, regeneration_prompt)
-        return await self.to_test(text, test_type=test_type, previous_test=previous_test)
+        return await self.to_test(
+            plan.with_request(text) if text.strip() else text,
+            test_type=test_type,
+            previous_test=previous_test,
+        )
 
 
 __all__ = ["FLOW_SEPARATOR", "GenerationPipeline", "GenerationPlan"]

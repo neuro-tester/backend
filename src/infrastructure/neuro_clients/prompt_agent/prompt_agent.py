@@ -10,6 +10,7 @@ from src.application.dto.neuro import PromptAgentFirstVar
 from src.application.prompts.profiles import planning_brief
 from src.domain.entities.tests import TestType
 from src.infrastructure.neuro_clients.agent_chat_model_factory import create_agent_chat_model_factory
+from src.infrastructure.neuro_clients.ollama_generate_chat_model import OllamaGenerateChatModel
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +45,10 @@ class PromptAgentClient:
             ),
         ])
 
-        chain = prompt | self.model
+        model = self.model
+        if isinstance(model, OllamaGenerateChatModel):
+            model = model.bind(format=PromptAgentFirstVar.model_json_schema())
+        chain = prompt | model
         response = await chain.ainvoke({
             "planning_brief": planning_brief(test_type),
             "question": message.content,

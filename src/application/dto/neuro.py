@@ -44,6 +44,13 @@ class Step(BaseModel):
     response_status_code: int | None = None
     extract_to_shared_data: Dict[str, str] = Field(default_factory=dict)
 
+    @field_validator("expected_status_code", mode="before")
+    @classmethod
+    def normalize_expected_status_code(cls, value):
+        if type(value) is int and 100 <= value <= 599:
+            return str(value)
+        return value
+
     @field_validator("extract_to_shared_data", mode="before")
     def convert_list_to_dict(cls, value):
         """Нормализует список извлекаемых полей в словарь shared-data."""

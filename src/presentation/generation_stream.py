@@ -5,9 +5,11 @@ import json
 import logging
 from contextlib import suppress
 
+from openai import APIError
 from starlette.responses import StreamingResponse
 from src.application.common.exceptions import ApplicationError
 from src.application.dto.progress import progress_sink
+from src.presentation.lifespan.app_exceptions import MODEL_PROVIDER_ERROR_MESSAGE
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +25,13 @@ def generation_stream(operation):
                 queue.put_nowait({"event": "result", "data": result.model_dump(mode="json")})
             except ApplicationError as error:
                 queue.put_nowait({"event": "error", "detail": str(error)})
+            except APIError as error:
+                logger.warning(
+                    "generation_stream_provider_failed error=%s provider_status=%s",
+                    type(error).__name__,
+                    getattr(error, "status_code", None),
+                )
+                queue.put_nowait({"event": "error", "detail": MODEL_PROVIDER_ERROR_MESSAGE})
             except Exception:
                 logger.exception("generation_stream_failed")
                 queue.put_nowait({"event": "error", "detail": "Не удалось завершить генерацию. Попробуйте ещё раз."})

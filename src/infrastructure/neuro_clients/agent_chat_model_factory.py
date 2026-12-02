@@ -58,12 +58,13 @@ class OllamaAgentModelFactory(IAgentChatModelFactory):
             temperature=config.AGENT_LLM_TEMPERATURE,
             timeout=config.AGENT_LLM_TIMEOUT_SECONDS,
             max_tokens=config.AGENT_LLM_MAX_TOKENS,
+            context_window=config.OLLAMA_NUM_CTX,
             max_retries=max_retries,
         )
 
 
 def create_agent_chat_model_factory() -> IAgentChatModelFactory:
-    provider = config.AGENT_LLM_PROVIDER.strip().lower()
+    provider = config.agent_llm_provider
     logger.debug("llm_model_factory_select provider=%s", provider)
     if provider == "timeweb":
         return TimewebAgentModelFactory()

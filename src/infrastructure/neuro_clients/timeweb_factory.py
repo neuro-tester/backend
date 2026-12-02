@@ -3,9 +3,17 @@ from typing import Any
 
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
+from src.application.common.exceptions import ModelProviderUnavailable
 from src.config import config
 
 logger = logging.getLogger(__name__)
+
+
+def _timeweb_api_key(kwargs: dict[str, Any]) -> None:
+    kwargs.setdefault("api_key", config.TIMEWEB_API_KEY)
+    api_key = kwargs["api_key"]
+    if api_key is None or (isinstance(api_key, str) and api_key.strip().lower() in {"", "unset"}):
+        raise ModelProviderUnavailable("Для генерации через Timeweb AI Gateway требуется ключ API")
 
 
 def create_timeweb_chat(**kwargs: Any) -> ChatOpenAI:
@@ -16,7 +24,7 @@ def create_timeweb_chat(**kwargs: Any) -> ChatOpenAI:
     TIMEWEB_AGENT_MODEL, а переезд на другой OpenAI-совместимый шлюз -
     правка TIMEWEB_BASE_URL.
     """
-    kwargs.setdefault("api_key", config.TIMEWEB_API_KEY)
+    _timeweb_api_key(kwargs)
     kwargs.setdefault("base_url", config.TIMEWEB_BASE_URL)
     kwargs.setdefault("model", config.TIMEWEB_AGENT_MODEL)
 
@@ -43,7 +51,7 @@ def create_timeweb_embeddings(**kwargs: Any) -> OpenAIEmbeddings:
     сам токенизирует вход и отправляет массивы токенов вместо строк, а шлюз
     принимает только строки.
     """
-    kwargs.setdefault("api_key", config.TIMEWEB_API_KEY)
+    _timeweb_api_key(kwargs)
     kwargs.setdefault("base_url", config.TIMEWEB_BASE_URL)
     kwargs.setdefault("model", config.TIMEWEB_EMBEDDINGS_MODEL)
     kwargs.setdefault("check_embedding_ctx_length", False)

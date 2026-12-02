@@ -1,16 +1,48 @@
+from typing import Literal
+
+from langchain_core.messages import SystemMessage
 from langchain_core.prompts import ChatPromptTemplate
+from pydantic import BaseModel, Field
 
 from src.infrastructure.neuro_clients.system_messages import load_system_message
 from src.application.interfaces.llm import IAgentChatModelFactory
 from src.application.prompts.profiles import checker_brief
 from src.domain.entities.tests import TestType
 from src.infrastructure.neuro_clients.agent_chat_model_factory import create_agent_chat_model_factory
+from src.infrastructure.neuro_clients.ollama_generate_chat_model import OllamaGenerateChatModel
+
+
+class ReviewIssue(BaseModel):
+    type: Literal["missing_step", "extra_step", "logic_error", "data_error", "rule_violation", "coverage_gap"]
+    scenario_index: int
+    step_index: int | None
+    description: str
+    planned_reference: str
+    generated_reference: str
+
+
+class ReviewResult(BaseModel):
+    status: Literal["ok", "issues_found"]
+    issues: list[ReviewIssue] = Field(max_length=4)
+    summary: str
 
 
 class CorrectCheckerAgent:
     def __init__(self, model_factory: IAgentChatModelFactory | None = None):
-        self.model = (model_factory or create_agent_chat_model_factory()).create()
-        self.system_message = load_system_message(__file__)
+        model = (model_factory or create_agent_chat_model_factory()).create()
+        if isinstance(model, OllamaGenerateChatModel):
+            self.model = model.bind(format=ReviewResult.model_json_schema())
+            self.system_message = SystemMessage(
+                "Compare the generated test with the original request and the plan. "
+                "Only report explicit contradictions about methods, paths, statuses, required inputs or dependencies. "
+                "A deliberately expected HTTP error is a valid negative test. Follow explicit user constraints "
+                "when a suggested step conflicts with them. Do not require extra operations. "
+                'If the requested check is present and the steps match, return {"status":"ok","issues":[],'
+                '"summary":"Matches the planned check"}. Return only a JSON object.'
+            )
+        else:
+            self.model = model
+            self.system_message = load_system_message(__file__)
 
 
     async def send_prompt(

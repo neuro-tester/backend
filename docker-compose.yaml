@@ -35,8 +35,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
-      # ollama-pull:
-      #   condition: service_completed_successfully
     networks:
       - internal
     restart: unless-stopped
@@ -67,34 +65,14 @@ services:
       start_period: 30s
     logging: *json-logging
 
-#  ollama:
-#    image: ollama/ollama:latest
-#    container_name: "ollama-worker"
-#    gpus: all
-#    environment:
-#      NVIDIA_VISIBLE_DEVICES: all
-#      NVIDIA_DRIVER_CAPABILITIES: compute,utility
-#    volumes:
-#      - ollama:/root/.ollama
-#    networks:
-#      - internal
-#    restart: unless-stopped
-#
-#  ollama-pull:
-#    image: ollama/ollama:latest
-#    container_name: "ollama-puller"
-#    entrypoint: ["/bin/sh", "-c"]
-#    environment:
-#      OLLAMA_HOST: http://ollama:11434
-#      OLLAMA_AGENT_MODEL: ${OLLAMA_AGENT_MODEL:-qwen2.5:7b}
-#    command: >
-#      "until ollama list; do sleep 2; done;
-#      ollama pull ${OLLAMA_AGENT_MODEL:-qwen2.5:7b}"
-#    depends_on:
-#      - ollama
-#    networks:
-#      - internal
-#    restart: "no"
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    volumes:
+      - ollama:/root/.ollama
+    networks:
+      - internal
+    restart: unless-stopped
 
   redis:
     image: redis:7-alpine

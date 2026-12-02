@@ -14,5 +14,9 @@ class GenerationError(ApplicationError):
     """Возникает, когда генерация завершилась технической ошибкой."""
 
 
+class ModelProviderUnavailable(GenerationError):
+    """Провайдер модели нельзя использовать с текущими настройками."""
+
+
 class EmptyGenerationError(NotFoundError):
     """Возникает, когда агент не нашел релевантных маршрутов для генерации."""

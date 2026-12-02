@@ -2,11 +2,13 @@ import logging
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
+from openai import APIError
 
 from src.application.common.exceptions import (
     ApplicationError,
     EmptyGenerationError,
     GenerationError,
+    ModelProviderUnavailable,
     NotFoundError,
     PermissionDeniedError,
 )
@@ -14,6 +16,21 @@ from src.presentation.cors_policy import is_allowed_cors_origin
 from src.presentation.schemas.api_schemas.response_schemas import ErrorResponse
 
 logger = logging.getLogger(__name__)
+
+MODEL_PROVIDER_ERROR_MESSAGE = "Провайдер языковой модели не смог обработать запрос"
+
+
+def model_provider_error(request: Request, exc: APIError) -> tuple[int, str]:
+    provider_status = getattr(exc, "status_code", None)
+    status = 502 if provider_status in {400, 404, 422} else 503
+    logger.warning(
+        "model_provider_failed request_id=%s path=%s error=%s provider_status=%s",
+        getattr(request.state, "request_id", "-"),
+        request.url.path,
+        type(exc).__name__,
+        provider_status,
+    )
+    return status, MODEL_PROVIDER_ERROR_MESSAGE
 
 
 def with_cors_headers(request: Request, response: JSONResponse) -> JSONResponse:
@@ -78,6 +95,12 @@ async def app_exception_handler(request: Request, exc: Exception):
                 content=ErrorResponse(error_code=401, details=str(exc)).model_dump(),
             ),
         )
+    if isinstance(exc, (ModelProviderUnavailable, APIError)):
+        status, message = model_provider_error(request, exc) if isinstance(exc, APIError) else (503, str(exc))
+        return with_cors_headers(request, JSONResponse(
+            status_code=status,
+            content=ErrorResponse(error_code=status, details=message).model_dump(),
+        ))
     if isinstance(exc, GenerationError):
         logger.error("app_exception request_id=%s type=GenerationError path=%s details=%s", request_id, request.url.path, str(exc)[:500])
         return with_cors_headers(
@@ -113,4 +136,5 @@ def register_app_exception_handlers(app: FastAPI) -> None:
     """Регистрирует ожидаемые ошибки отдельно от серверного catch-all."""
     app.add_exception_handler(HTTPException, app_exception_handler)
     app.add_exception_handler(ApplicationError, app_exception_handler)
+    app.add_exception_handler(APIError, app_exception_handler)
     app.add_exception_handler(Exception, app_exception_handler)

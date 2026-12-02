@@ -25,6 +25,7 @@ class OllamaGenerateChatModel(BaseChatModel):
     temperature: float = 0.7
     timeout: float = 300.0
     max_tokens: int | None = None
+    context_window: int = 16384
     # Транспортные повторы. У Timeweb их делает клиент OpenAI, здесь их не было
     # вовсе - один сетевой сбой ронял всю генерацию.
     max_retries: int = 0
@@ -42,6 +43,7 @@ class OllamaGenerateChatModel(BaseChatModel):
             "temperature": self.temperature,
             "timeout": self.timeout,
             "max_tokens": self.max_tokens,
+            "context_window": self.context_window,
             "max_retries": self.max_retries,
         }
 
@@ -66,7 +68,7 @@ class OllamaGenerateChatModel(BaseChatModel):
         return "\n\n".join(parts)
 
     def _build_options(self, stop: list[str] | None) -> dict[str, Any]:
-        options: dict[str, Any] = {"temperature": self.temperature}
+        options: dict[str, Any] = {"temperature": self.temperature, "num_ctx": self.context_window}
         if self.max_tokens:
             options["num_predict"] = self.max_tokens
         if stop:
@@ -96,6 +98,7 @@ class OllamaGenerateChatModel(BaseChatModel):
                     prompt=self._build_prompt(messages),
                     stream=False,
                     options=self._build_options(stop),
+                    format=kwargs.get("format"),
                 )
                 return ChatResult(
                     generations=[ChatGeneration(message=AIMessage(content=self._response_text(response)))]
@@ -129,6 +132,7 @@ class OllamaGenerateChatModel(BaseChatModel):
                     prompt=self._build_prompt(messages),
                     stream=False,
                     options=self._build_options(stop),
+                    format=kwargs.get("format"),
                 )
                 return ChatResult(
                     generations=[ChatGeneration(message=AIMessage(content=self._response_text(response)))]

@@ -38,12 +38,12 @@ class SpecContextProvider(ISpecContext):
             return
 
         await self._client.build_model(files_raw)
+        self._retriever = await self._client.get_model()
         self._built = True
-        if self._client.vectorstore is None:
+        if self._retriever is None:
             logger.warning("spec_context_build_empty files=%s", len(files_raw))
             return
 
-        self._retriever = await self._client.get_model()
         logger.info("spec_context_built operations=%s", len(self.index or []))
 
     @property

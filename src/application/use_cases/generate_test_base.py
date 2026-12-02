@@ -144,7 +144,7 @@ class BaseGenerateTestUseCase:
         contract_result = validate_generated_test(generated_test, spec_context.index, self.test_type)
         coverage_result = validate_coverage(generated_test, self.test_type)
         llm_result = await self.correctness_checker.check(
-            plan.prompt_result,
+            plan.with_request(str(plan.prompt_result)),
             generated_test,
             test_type=self.test_type,
         )

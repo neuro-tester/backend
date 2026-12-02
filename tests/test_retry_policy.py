@@ -5,6 +5,7 @@ import pytest
 
 from src.application.dto.generation import DEFAULT_RETRY_POLICY, GenerateTestCommand, RetryPolicy
 from src.application.use_cases.generate_test_base import BaseGenerateTestUseCase
+from src.application.use_cases.generation_pipeline import GenerationPlan
 from src.config import Config
 from src.domain.entities.tests import TestType as TType
 from src.domain.services.checker_policy import blocking_issues
@@ -167,7 +168,7 @@ async def test_worsening_retry_stops_and_saves_valid_part_of_best_attempt() -> N
     worse = {"scenarios": [_e2e_scenario("bad-one"), _e2e_scenario("bad-two")]}
     pipeline = SimpleNamespace(
         build_spec_context=AsyncMock(return_value=SimpleNamespace(index=None)),
-        plan=AsyncMock(return_value=SimpleNamespace(prompt_result="plan", flows=["flow"])),
+        plan=AsyncMock(return_value=GenerationPlan(prompt_result="plan", flows=["flow"], user_prompt="test")),
         generate=AsyncMock(side_effect=[first, worse]),
     )
     checker = SimpleNamespace(check=AsyncMock(side_effect=[_blocking_result(0), _blocking_result(0, 1)]))
