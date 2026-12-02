@@ -14,6 +14,11 @@ from src.infrastructure.neuro_clients.timeweb_factory import create_timeweb_embe
 
 logger = logging.getLogger(__name__)
 
+HTTP_OPERATION = re.compile(
+    r"\b(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|TRACE)\s+(/[^\s,;`\"'<>\)\]]*)",
+    re.IGNORECASE,
+)
+
 
 class LocalOperationRetriever:
     """Rank OpenAPI operations in memory without calling an embedding provider."""
@@ -32,10 +37,18 @@ class LocalOperationRetriever:
         return set(re.findall(r"[^\W_]+", words.casefold()))
 
     def invoke(self, query: str) -> list[Document]:
+        requested_operations = {
+            (method.upper(), path)
+            for method, path in HTTP_OPERATION.findall(query)
+        }
         words = self._words(query)
         ranked = sorted(
             self.entries,
-            key=lambda entry: (len(words & entry[1]), len(words & entry[2])),
+            key=lambda entry: (
+                (entry[0].metadata["method"].upper(), entry[0].metadata["path"]) in requested_operations,
+                len(words & entry[1]),
+                len(words & entry[2]),
+            ),
             reverse=True,
         )
         return [document for document, _, _ in ranked[:self.limit]]

@@ -25,6 +25,17 @@ class GenerationProviderTests(IsolatedAsyncioTestCase):
         self.assertFalse(provider.is_empty)
         self.assertEqual(results[0].metadata, {"path": "/catalog/items", "method": "GET"})
 
+    async def test_exact_root_operation_outranks_similar_description(self):
+        content = json.dumps({"paths": {
+            "/orders": {"get": {"summary": "Read home page"}},
+            "/": {"get": {}},
+        }})
+        provider = SpecContextProvider()
+        with patch.object(config, "AGENT_LLM_PROVIDER", "ollama"), patch.object(config, "RETRIEVER_K", 1):
+            await provider.build([content])
+            results = provider.search("Read home page: GET /, expect HTTP 200")
+        self.assertEqual(results[0].metadata, {"path": "/", "method": "GET"})
+
     async def test_local_context_without_operations_is_empty(self):
         provider = SpecContextProvider()
         with patch.object(config, "AGENT_LLM_PROVIDER", "ollama"):

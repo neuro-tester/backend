@@ -2,7 +2,7 @@ import json
 import logging
 from json import JSONDecodeError
 
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
@@ -25,9 +25,18 @@ class JsonAgentClient:
     def __init__(self, model_factory: IAgentChatModelFactory | None = None):
         model = (model_factory or create_agent_chat_model_factory()).create()
         if isinstance(model, OllamaGenerateChatModel):
-            model = model.bind(format=JSONAgentStructured.model_json_schema())
-        self.model = model
-        self.system_message = load_system_message(__file__)
+            self.model = model.bind(format=JSONAgentStructured.model_json_schema())
+            self.system_message = SystemMessage(
+                "Преобразуй план API-теста в JSON по схеме. Явные ограничения исходного задания имеют приоритет. "
+                "Копируй method, path и expected_status_code дословно, сохраняя порядок и число шагов. "
+                "Путь / является отдельным допустимым путём. Не подменяй путь, даже если план предлагает другой. "
+                "Нумеруй step_order с 1. Статус запиши строкой. Если входных данных нет, "
+                "используй пустые объекты query_params, headers и body. Для ещё не выполненного шага поставь response=null. "
+                "Возвращай только JSON."
+            )
+        else:
+            self.model = model
+            self.system_message = load_system_message(__file__)
 
         self.parser = JsonOutputParser(pydantic_object=JSONAgentStructured)
 
