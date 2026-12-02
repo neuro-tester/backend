@@ -3,7 +3,13 @@ name: Deploy backend
 on:
   push:
     branches: [main]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      generation_mode:
+        description: Generation provider for this deployment
+        type: choice
+        options: [existing, ollama, timeweb]
+        default: existing
 
 concurrency:
   group: deploy-backend
@@ -35,17 +41,19 @@ jobs:
             --exclude='.git' \
             --exclude='.github' \
             --exclude='.env' \
+            --exclude='.generation.env' \
             --exclude='__pycache__' \
             --exclude='.pytest_cache' \
             -e "ssh -p ${{ secrets.VPS_SSH_PORT }}" \
             ./ "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:${{ env.REMOTE_PATH }}/"
 
       - name: Rebuild and restart containers
+        env:
+          GENERATION_MODE: ${{ inputs.generation_mode || 'existing' }}
         run: |
-          ssh -p "${{ secrets.VPS_SSH_PORT }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" '
-            set -eu
-            cd "${{ env.REMOTE_PATH }}"
-            docker compose config --quiet
-            docker compose up -d --build --remove-orphans
-            docker image prune -f
-          '
+          case "$GENERATION_MODE" in
+            existing|ollama|timeweb) ;;
+            *) echo 'Unsupported generation mode' >&2; exit 2 ;;
+          esac
+          ssh -p "${{ secrets.VPS_SSH_PORT }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
+            "cd '${{ env.REMOTE_PATH }}' && sh docker/deploy-backend.sh '$GENERATION_MODE'"

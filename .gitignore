@@ -74,6 +74,7 @@ celerybeat.pid
 *.sage.py
 
 .env
+.generation.env
 .venv
 env/
 venv/

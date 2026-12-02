@@ -7,6 +7,8 @@ x-json-logging: &json-logging
 x-runtime-env-files: &runtime-env-files
   - path: ${RUNTIME_ENV_FILE:-/home/apitester/secrets/env/.env}
     required: false
+  - path: ./.generation.env
+    required: false
 
 x-mongodb-env-files: &mongodb-env-files
   - path: ${MONGODB_ENV_FILE:-/home/apitester/secrets/env/mongodb.env}
