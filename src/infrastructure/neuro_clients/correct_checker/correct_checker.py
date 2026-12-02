@@ -16,27 +16,30 @@ class ReviewIssue(BaseModel):
     type: Literal["missing_step", "extra_step", "logic_error", "data_error", "rule_violation", "coverage_gap"]
     scenario_index: int
     step_index: int | None
-    description: str
-    planned_reference: str
-    generated_reference: str
+    description: str = Field(max_length=160)
+    planned_reference: str = Field(max_length=100)
+    generated_reference: str = Field(max_length=100)
 
 
 class ReviewResult(BaseModel):
     status: Literal["ok", "issues_found"]
-    issues: list[ReviewIssue] = Field(max_length=4)
-    summary: str
+    issues: list[ReviewIssue] = Field(max_length=3)
+    summary: str = Field(max_length=160)
 
 
 class CorrectCheckerAgent:
     def __init__(self, model_factory: IAgentChatModelFactory | None = None):
         model = (model_factory or create_agent_chat_model_factory()).create()
-        if isinstance(model, OllamaGenerateChatModel):
-            self.model = model.bind(format=ReviewResult.model_json_schema())
+        self._local_model = isinstance(model, OllamaGenerateChatModel)
+        if self._local_model:
+            review_model = model.model_copy(update={"max_tokens": min(model.max_tokens or 768, 768)})
+            self.model = review_model.bind(format=ReviewResult.model_json_schema())
             self.system_message = SystemMessage(
                 "Compare the generated test with the original request and the plan. "
                 "Only report explicit contradictions about methods, paths, statuses, required inputs or dependencies. "
                 "A deliberately expected HTTP error is a valid negative test. Follow explicit user constraints "
                 "when a suggested step conflicts with them. Do not require extra operations. "
+                "Keep each issue and reference brief. "
                 'If the requested check is present and the steps match, return {"status":"ok","issues":[],'
                 '"summary":"Matches the planned check"}. Return only a JSON object.'
             )
@@ -77,7 +80,7 @@ class CorrectCheckerAgent:
         chain = prompt | self.model
 
         response = await chain.ainvoke({
-            "type_brief": checker_brief(test_type),
+            "type_brief": "" if self._local_model else checker_brief(test_type),
             "planned_message": planned_message,
             "generated_message": generated_message
         })
